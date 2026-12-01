@@ -571,3 +571,6 @@ A branch experimental tem formulário administrativo para criar e editar
 professores, vincular ou substituir crachá e alterar a situação do cadastro.
 A consulta administrativa inclui cadastros inativos para permitir reativação.
 A tela grava no MySQL. O teste roda em uma instância separada com dados fictícios.
+
+No PR #24, o teste MySQL passou a comparar a revisão aplicada com a revisão
+atual do Alembic. A suíte passou duas vezes no mesmo banco isolado.

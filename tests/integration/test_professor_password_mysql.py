@@ -1,5 +1,9 @@
+from pathlib import Path
+
 import pytest
-from sqlalchemy import inspect, select, text
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import inspect, select
 
 from armario_tablets.exceptions import ProfessorCredentialsConflictError, ProfessorLoginInvalidError
 from armario_tablets.models import Professor, ProfessorCredential
@@ -18,8 +22,10 @@ def test_alembic_creates_unique_credentials_and_foreign_key(mysql_engine):
         for item in inspector.get_unique_constraints("professor_credentials")
     )
     assert inspector.get_foreign_keys("professor_credentials")[0]["referred_table"] == "professors"
+    migrations = ScriptDirectory(str(Path(__file__).resolve().parents[2] / "migrations"))
     with mysql_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
+        applied = MigrationContext.configure(conn).get_current_heads()
+    assert set(applied) == set(migrations.get_heads())
 
 
 def test_credentials_persist_and_reset_across_connections(session_factory):

@@ -633,3 +633,8 @@ segue disponível para clientes existentes.
 Validação: 159 testes Python, 85 testes Flutter, Flutter Analyze e build web.
 Cadastro, consulta, edição, inativação e bloqueio de conflito conferidos
 também em MySQL isolado. Alterações salvas localmente para avaliação.
+
+CI do PR #24: o job MySQL aplicou 0005, mas o teste de credenciais exigia
+0004. A checagem agora acompanha as revisões do Alembic e a preparação
+dos testes limpa a tabela de leituras RFID. Duas execuções locais no mesmo
+MySQL 8.4 descartável passaram com 28 testes cada.
