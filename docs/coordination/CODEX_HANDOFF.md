@@ -604,3 +604,17 @@ branch `feat/ui-glass-v2` (vidro escuro com texto branco no login e na faixa do
 início, barra em vidro claro, `GlassButton`, fundo com manchas), sem mudança de
 comportamento, API ou backend. Validação local: analyze sem problemas e 85
 testes aprovados no Flutter 3.47.8. Commit, PR e CI pendentes.
+
+
+## X. Carrinho RFID — importação manual para MySQL
+
+A versão do PR #20 consultava Sheets diretamente no painel. A nova branch,
+baseada em main, importa as abas configuradas pelo gid e consulta o MySQL.
+O adaptador usa o CSV de leitura da planilha. A aba antiga e a aba que tem
+`event_id` podem ser importadas juntas. O /exec continua sendo a entrada
+do firmware. Nenhuma alteração na implantação do Apps Script faz parte desta revisão.
+
+Validação em 2026-12-01. 157 testes Python e 85 testes Flutter passaram.
+Também passaram Ruff, Flutter Analyze e build web. O portal local consultou
+20 leituras persistidas no MySQL após importar as duas abas. A reimportação
+não criou novas linhas. A validação física do ESP32 segue pendente.

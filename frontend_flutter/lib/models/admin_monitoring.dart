@@ -68,3 +68,23 @@ class AdminOverview {
     );
   }
 }
+
+
+
+class RfidReading {
+  const RfidReading({
+    required this.occurredAt,
+    required this.uid,
+    required this.terminal,
+  });
+
+  final DateTime occurredAt;
+  final String uid;
+  final String terminal;
+
+  factory RfidReading.fromJson(Map<String, dynamic> value) => RfidReading(
+    occurredAt: DateTime.parse(value['occurred_at'] as String),
+    uid: value['uid'] as String,
+    terminal: value['terminal'] as String,
+  );
+}

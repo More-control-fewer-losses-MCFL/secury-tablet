@@ -63,3 +63,15 @@ class ProfessorLoginInvalidError(AppError):
 
 class ProfessorCredentialsConflictError(AppError):
     """A username already belongs to a different professor."""
+
+
+class RfidImportInvalidError(AppError):
+    """Cabeçalho ou tamanho da fonte RFID incompatível."""
+
+
+class RfidSourceUnavailableError(AppError):
+    """Exportação do Google Sheets temporariamente indisponível."""
+
+
+class RfidSourceUnconfiguredError(AppError):
+    """IDs da planilha e das abas RFID ausentes ou inválidos."""

@@ -552,3 +552,14 @@ Commit da marca: [3d28117](https://github.com/More-control-fewer-losses-MCFL/sec
 Commit dos portais: [5328625](https://github.com/More-control-fewer-losses-MCFL/secury-tablet/commit/5328625785cdc134468f532cb563f4f7c7f82ab8), PR [#14](https://github.com/More-control-fewer-losses-MCFL/secury-tablet/pull/14) para main.
 
 Implementação: [c9e3c01](https://github.com/More-control-fewer-losses-MCFL/secury-tablet/commit/c9e3c0136cb19a032df153b3b60839846b5e9ada); PR [#15](https://github.com/More-control-fewer-losses-MCFL/secury-tablet/pull/15) em rascunho para feat/professional-access-screen. Sem merge; CI a conferir.
+
+
+## RFID do carrinho — importação para MySQL
+
+A nova importação administrativa lê o formato legado e o formato com `event_id`,
+preserva os registros existentes e mostra o histórico a partir do MySQL.
+Consulte [Leituras RFID](leituras-rfid.md) e o [PR do protótipo](https://github.com/More-control-fewer-losses-MCFL/secury-tablet/pull/20).
+
+Validação local em 2026-12-01. A migração 0005 foi aplicada, o primeiro lote
+importou 20 registros e a repetição retornou os 20 como já existentes.
+A sincronização permanece manual nesta entrega.
