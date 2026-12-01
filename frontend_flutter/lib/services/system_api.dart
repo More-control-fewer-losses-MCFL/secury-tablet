@@ -109,6 +109,29 @@ class SystemApi {
     );
   }
 
+  Future<Professor> lookupProfessor(String uid) async => Professor.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/lookup', {'badge_uid': uid.trim()}),
+    ),
+  );
+
+  Future<Professor> saveProfessor({
+    int? id,
+    required String name,
+    required String registration,
+    required String? badgeUid,
+    required bool active,
+  }) async => Professor.fromJson(
+    _asMap(
+      await _client.post(id == null ? '/admin/professors' : '/admin/professors/$id', {
+        'name': name,
+        'registration': registration,
+        'badge_uid': ?badgeUid,
+        'active': active,
+      }),
+    ),
+  );
+
   Future<ApiHealth> health() async =>
       ApiHealth.fromJson(_asMap(await _client.get('/health')));
 

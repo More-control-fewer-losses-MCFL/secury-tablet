@@ -30,6 +30,7 @@ STATUS_BY_ERROR: dict[type[exc.AppError], int] = {
     exc.ProfessorNotFoundError: 404,
     exc.ProfessorLoginInvalidError: 401,
     exc.ProfessorCredentialsConflictError: 409,
+    exc.ProfessorRegistrationConflictError: 409,
     exc.SessionNotFoundError: 404,
     exc.CabinetNotFoundError: 404,
     exc.ProfessorInactiveError: 403,
@@ -99,6 +100,7 @@ def create_app() -> FastAPI:
         rfid,
     ):
         app.include_router(module.router)
+    app.include_router(professors.admin_router)
     return app
 
 

@@ -618,3 +618,18 @@ Validação em 2026-12-01. 157 testes Python e 85 testes Flutter passaram.
 Também passaram Ruff, Flutter Analyze e build web. O portal local consultou
 20 leituras persistidas no MySQL após importar as duas abas. A reimportação
 não criou novas linhas. A validação física do ESP32 segue pendente.
+
+
+## Experimento local — gestão de professores
+
+Ponto de retorno: `05ff0ad`, branch `feat/rfid-sheets-mysql`.
+A branch `test/cadastro-professores-painel` usa as rotas administrativas
+`POST /admin/professors`, `POST /admin/professors/lookup` e
+`POST /admin/professors/{professor_id}`. A edição preserva o ID do professor
+e conserva o crachá caso o campo fique em branco. O formulário substitui
+o card de sincronização na tela experimental. A API de importação legada
+segue disponível para clientes existentes.
+
+Validação: 159 testes Python, 85 testes Flutter, Flutter Analyze e build web.
+Cadastro, consulta, edição, inativação e bloqueio de conflito conferidos
+também em MySQL isolado. Alterações salvas localmente para avaliação.

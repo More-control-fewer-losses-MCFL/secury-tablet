@@ -61,6 +61,10 @@ class ProfessorLoginInvalidError(AppError):
     """Generic login error that does not disclose account existence or status."""
 
 
+class ProfessorRegistrationConflictError(AppError):
+    """Matrícula ou crachá já vinculado a um cadastro."""
+
+
 class ProfessorCredentialsConflictError(AppError):
     """A username already belongs to a different professor."""
 

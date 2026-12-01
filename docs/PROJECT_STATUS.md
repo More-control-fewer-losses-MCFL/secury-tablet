@@ -563,3 +563,11 @@ Consulte [Leituras RFID](leituras-rfid.md) e o [PR do protótipo](https://github
 Validação local em 2026-12-01. A migração 0005 foi aplicada, o primeiro lote
 importou 20 registros e a repetição retornou os 20 como já existentes.
 A sincronização permanece manual nesta entrega.
+
+
+## Experimento local — cadastro de professores pelo painel
+
+A branch experimental tem formulário administrativo para criar e editar
+professores, vincular ou substituir crachá e alterar a situação do cadastro.
+A consulta administrativa inclui cadastros inativos para permitir reativação.
+A tela grava no MySQL. O teste roda em uma instância separada com dados fictícios.

@@ -139,11 +139,11 @@ SystemApi createResponsiveApi({List<http.Request>? requests}) => SystemApi(
       case '/admin/alerts':
         body = [_alert];
         break;
-      case '/professors/by-badge/DEADBEEF':
+      case '/admin/professors/lookup':
         body = _professor;
         break;
-      case '/admin/professors/sync-google-sheets':
-        body = {'created': 0, 'updated': 0, 'unchanged': 1};
+      case '/admin/professors/7':
+        body = {..._professor, ...jsonDecode(request.body) as Map<String, dynamic>};
         break;
       default:
         return http.Response(
@@ -393,23 +393,38 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Ana Teste'), findsOneWidget);
         expect(find.textContaining('Cadastro ativo'), findsOneWidget);
+        expect(find.text('Editar cadastro'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        await tester.ensureVisible(find.text('Sincronizar professores'));
+        await tester.ensureVisible(find.text('Cadastrar professor'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Sincronizar professores'));
+        await tester.tap(find.text('Cadastrar professor'));
         await tester.pumpAndSettle();
-        expect(find.text('Sincronizar professores?'), findsOneWidget);
+        expect(find.text('Salvar cadastro'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Cancelar'));
         await tester.pumpAndSettle();
         expect(
-          requests.where(
-            (request) =>
-                request.url.path == '/admin/professors/sync-google-sheets',
-          ),
+          requests.where((request) => request.url.path == '/admin/professors'),
           isEmpty,
         );
+
+        await tester.ensureVisible(find.text('Editar cadastro'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Editar cadastro'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).first, 'Ana Editada');
+        await tester.tap(find.text('Salvar cadastro'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ana Editada'), findsOneWidget);
+        final edit = requests.singleWhere(
+          (request) => request.url.path == '/admin/professors/7',
+        );
+        expect(jsonDecode(edit.body), {
+          'name': 'Ana Editada',
+          'registration': 'P-007',
+          'active': true,
+        });
         expect(tester.takeException(), isNull);
       } finally {
         await _unmount(tester, router, controller);
