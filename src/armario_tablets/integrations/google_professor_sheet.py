@@ -134,19 +134,20 @@ class GoogleProfessorSheet:
         """
         settings = self.settings
         query = (
-            f"tqx=out:csv&headers=1&sheet={quote(settings.google_sheets_professors_tab, safe='')}"
+            f"sheet={quote(settings.google_sheets_professors_tab, safe='')}"
             f"&range=A1:D{settings.google_sheets_max_professors + 2}"
         )
-        url = (
-            f"https://{PUBLIC_CSV_HOST}/spreadsheets/d/"
-            f"{settings.google_sheets_spreadsheet_id}/gviz/tq?{query}"
-        )
         with self._client() as client:
-            response = client.get(url)
-        if response.status_code != 200:
-            raise ValueError("Sheet not shared by link")
-        content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
-        text = response.text.removeprefix(BOM)
-        if content_type != "text/csv" or text.lstrip().startswith("<"):
-            raise ValueError("Not a CSV export")
-        return list(csv.reader(io.StringIO(text, newline="")))
+            return read_public_sheet_csv(client, settings.google_sheets_spreadsheet_id, query)
+
+
+def read_public_sheet_csv(client: httpx.Client, spreadsheet_id: str, query: str) -> list[list[str]]:
+    url = f"https://{PUBLIC_CSV_HOST}/spreadsheets/d/{spreadsheet_id}/gviz/tq?"
+    response = client.get(url + "tqx=out:csv&headers=1&" + query)
+    if response.status_code != 200:
+        raise ValueError("Sheet not shared by link")
+    content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+    text = response.text.removeprefix(BOM)
+    if content_type != "text/csv" or text.lstrip().startswith("<"):
+        raise ValueError("Not a CSV export")
+    return list(csv.reader(io.StringIO(text, newline="")))

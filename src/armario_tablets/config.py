@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # tiver o link: decisão do usuário, ver docs/google-sheets-professors.md.
     google_sheets_public_csv: bool = False
     google_sheets_max_professors: int = Field(default=1000, ge=1, le=10000)
+    rfid_sheets_spreadsheet_id: str = ""
+    rfid_sheets_gids: str = ""
+    rfid_sheets_max_rows: int = Field(default=5000, ge=1, le=10000)
     log_level: str = "INFO"
 
     @property

@@ -109,11 +109,50 @@ class SystemApi {
     );
   }
 
+  Future<Professor> lookupProfessor(String uid) async => Professor.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/lookup', {'badge_uid': uid.trim()}),
+    ),
+  );
+
+  Future<Professor> saveProfessor({
+    int? id,
+    required String name,
+    required String registration,
+    required String? badgeUid,
+    required bool active,
+  }) async => Professor.fromJson(
+    _asMap(
+      await _client.post(id == null ? '/admin/professors' : '/admin/professors/$id', {
+        'name': name,
+        'registration': registration,
+        'badge_uid': ?badgeUid,
+        'active': active,
+      }),
+    ),
+  );
+
   Future<ApiHealth> health() async =>
       ApiHealth.fromJson(_asMap(await _client.get('/health')));
 
   Future<AdminOverview> adminOverview() async =>
       AdminOverview.fromJson(_asMap(await _client.get('/admin/overview')));
+
+  Future<List<RfidReading>> adminRfidReadings() async {
+    final result = _asMap(await _client.get('/admin/rfid/leituras'));
+    return (result['leituras'] as List)
+        .map((row) => RfidReading.fromJson(_asMap(row)))
+        .toList(growable: false);
+  }
+
+  Future<({int imported, int duplicate, int rejected})> importRfidReadings() async {
+    final result = _asMap(await _client.post('/admin/rfid/importar', {}));
+    return (
+      imported: result['imported'] as int,
+      duplicate: result['duplicate'] as int,
+      rejected: result['rejected'] as int,
+    );
+  }
 
   Future<List<AlertRecord>> adminAlerts({int limit = 30}) async {
     final value = await _client.get(

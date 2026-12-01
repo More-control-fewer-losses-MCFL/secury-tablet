@@ -604,3 +604,37 @@ branch `feat/ui-glass-v2` (vidro escuro com texto branco no login e na faixa do
 início, barra em vidro claro, `GlassButton`, fundo com manchas), sem mudança de
 comportamento, API ou backend. Validação local: analyze sem problemas e 85
 testes aprovados no Flutter 3.47.8. Commit, PR e CI pendentes.
+
+
+## X. Carrinho RFID — importação manual para MySQL
+
+A versão do PR #20 consultava Sheets diretamente no painel. A nova branch,
+baseada em main, importa as abas configuradas pelo gid e consulta o MySQL.
+O adaptador usa o CSV de leitura da planilha. A aba antiga e a aba que tem
+`event_id` podem ser importadas juntas. O /exec continua sendo a entrada
+do firmware. Nenhuma alteração na implantação do Apps Script faz parte desta revisão.
+
+Validação em 2026-12-01. 157 testes Python e 85 testes Flutter passaram.
+Também passaram Ruff, Flutter Analyze e build web. O portal local consultou
+20 leituras persistidas no MySQL após importar as duas abas. A reimportação
+não criou novas linhas. A validação física do ESP32 segue pendente.
+
+
+## Experimento local — gestão de professores
+
+Ponto de retorno: `05ff0ad`, branch `feat/rfid-sheets-mysql`.
+A branch `test/cadastro-professores-painel` usa as rotas administrativas
+`POST /admin/professors`, `POST /admin/professors/lookup` e
+`POST /admin/professors/{professor_id}`. A edição preserva o ID do professor
+e conserva o crachá caso o campo fique em branco. O formulário substitui
+o card de sincronização na tela experimental. A API de importação legada
+segue disponível para clientes existentes.
+
+Validação: 159 testes Python, 85 testes Flutter, Flutter Analyze e build web.
+Cadastro, consulta, edição, inativação e bloqueio de conflito conferidos
+também em MySQL isolado. Alterações salvas localmente para avaliação.
+
+CI do PR #24: o job MySQL aplicou 0005, mas o teste de credenciais exigia
+0004. A checagem agora acompanha as revisões do Alembic e a preparação
+dos testes limpa a tabela de leituras RFID. Duas execuções locais no mesmo
+MySQL 8.4 descartável passaram com 28 testes cada.

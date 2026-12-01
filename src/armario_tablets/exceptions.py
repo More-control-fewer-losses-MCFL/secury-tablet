@@ -61,5 +61,21 @@ class ProfessorLoginInvalidError(AppError):
     """Generic login error that does not disclose account existence or status."""
 
 
+class ProfessorRegistrationConflictError(AppError):
+    """Matrícula ou crachá já vinculado a um cadastro."""
+
+
 class ProfessorCredentialsConflictError(AppError):
     """A username already belongs to a different professor."""
+
+
+class RfidImportInvalidError(AppError):
+    """Cabeçalho ou tamanho da fonte RFID incompatível."""
+
+
+class RfidSourceUnavailableError(AppError):
+    """Exportação do Google Sheets temporariamente indisponível."""
+
+
+class RfidSourceUnconfiguredError(AppError):
+    """IDs da planilha e das abas RFID ausentes ou inválidos."""

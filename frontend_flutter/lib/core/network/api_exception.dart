@@ -94,6 +94,8 @@ class ApiException implements Exception {
           'A fonte de cadastro dos professores está indisponível.',
       'ProfessorImportInvalidError':
           'A planilha contém dados inválidos ou ambíguos.',
+      'ProfessorRegistrationConflictError':
+          'A matrícula ou o crachá já está vinculado a um professor.',
       'ProfessorImportConflictError':
           'A importação conflita com cadastros existentes.',
     };
