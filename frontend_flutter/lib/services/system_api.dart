@@ -154,6 +154,15 @@ class SystemApi {
     );
   }
 
+  Future<({int created, int updated, int unchanged})> importTablets() async {
+    final result = _asMap(await _client.post('/admin/tablets/importar', {}));
+    return (
+      created: result['created'] as int,
+      updated: result['updated'] as int,
+      unchanged: result['unchanged'] as int,
+    );
+  }
+
   Future<List<AlertRecord>> adminAlerts({int limit = 30}) async {
     final value = await _client.get(
       '/admin/alerts',
@@ -228,6 +237,14 @@ class SystemApi {
       }),
     ),
   );
+
+  /// Demonstração sem leitor: confirma a retirada dos tablets pedidos.
+  Future<CheckoutResult> confirmWithdrawalSimulated(int sessionId) async =>
+      CheckoutResult.fromJson(
+        _asMap(
+          await _client.post('/checkout-requests/$sessionId/confirm-simulated', {}),
+        ),
+      );
 
   Future<CheckoutResult> reconcileReturn({
     required int sessionId,

@@ -22,6 +22,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   late Future<Availability> availability;
   CheckoutResult? result;
   bool submitting = false;
+  bool confirming = false;
   String? error;
 
   @override
@@ -96,6 +97,28 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  /// Demonstração sem leitor físico: confirma que os tablets pedidos saíram.
+  Future<void> _confirmWithdrawal() async {
+    final current = result;
+    if (confirming || current == null) return;
+    setState(() {
+      confirming = true;
+      error = null;
+    });
+    try {
+      result = await widget.controller.api.confirmWithdrawalSimulated(
+        current.sessionId,
+      );
+      availability = widget.controller.api.availability();
+    } on ApiException catch (exception) {
+      error = exception.message;
+    } on FormatException catch (exception) {
+      error = exception.message;
+    } finally {
+      if (mounted) setState(() => confirming = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,8 +182,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const InlineNotice(
-                message: 'Solicitação enviada. A retirada dos tablets será confirmada pela conferência do inventário.',
+              InlineNotice(
+                message: result!.status == 'OPEN'
+                    ? 'Retirada confirmada: ${result!.takenQuantity} tablet(s).'
+                    : result!.manualConfirmationAvailable
+                    ? 'Solicitação enviada. Retire os tablets e confirme abaixo.'
+                    : 'Solicitação enviada. A retirada dos tablets será confirmada pela conferência do inventário.',
                 icon: Icons.check_circle_outline,
                 color: AppTheme.success,
               ),
@@ -183,6 +210,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text('Professor: ${result!.professorName}'),
+              if (result!.manualConfirmationAvailable &&
+                  result!.status == 'UNLOCKED') ...[
+                const SizedBox(height: AppSpacing.md),
+                FilledButton.icon(
+                  onPressed: confirming ? null : _confirmWithdrawal,
+                  icon: const Icon(Icons.task_alt_outlined),
+                  label: Text(
+                    confirming
+                        ? 'Confirmando…'
+                        : 'Confirmar retirada dos ${result!.requestedQuantity} tablet(s)',
+                  ),
+                ),
+              ],
             ],
           ),
         ),

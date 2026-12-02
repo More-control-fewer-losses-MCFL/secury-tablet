@@ -1,5 +1,32 @@
 # Estado da engenharia — Secury Tablet
 
+## Planilha dos tablets ligada ao pedido do professor — 2026-12-02
+
+Estado: **em revisão**. Branch `feat/tablets-planilha` a partir de `main` af7f081.
+Sem PR, merge ou deploy; nada alterado no Railway.
+
+Pedido do usuário: 25 tablets na planilha e o pedido do professor conectado a ela
+(pede 5, tem 10, retira, a planilha passa a mostrar 5). Detalhes em
+[planilha-tablets.md](planilha-tablets.md).
+
+- Planilha "Planilha Oficial": abas `Resumo`, `Tablets` (TAB-001..025, etiquetas
+  provisórias fictícias AA000001..AA000025) e `Leituras_RFID` (só visual).
+- Apps Script: `doPost` novo (versão 5 da implantação); `doGet` do ESP32 inalterado.
+- API: `POST /admin/tablets/importar`, `POST /admin/tablets/publicar`,
+  `POST /checkout-requests/{id}/confirm-simulated`; `CheckoutOut` ganha
+  `manual_confirmation_available`.
+- Status vai para a planilha depois do commit, em segundo plano; falha da planilha
+  nunca desfaz retirada/devolução.
+- Sem migração de banco.
+
+Decisões que dependem do Gabriel: (1) confirmação manual de demonstração
+(`MANUAL_CONFIRMATION_ENABLED`) foge da regra "retirada confirmada por inventário";
+fica desligada por padrão e só vale com hardware simulado; (2) a URL do Apps Script
+é a única proteção da escrita na planilha.
+
+Hardware: o ESP32 + RC522 atual lê uma etiqueta por vez, então ainda não existe
+controle em tempo real da quantidade no armário (ver `hardware-sala.md`).
+
 ## Professores pelo link público da planilha — 2026-11-26
 
 Estado: **em revisão**. Branch `feat/sheets-public-csv` a partir de `main` f86cd4d,

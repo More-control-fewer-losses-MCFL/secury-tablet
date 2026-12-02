@@ -22,6 +22,33 @@ class _AdminRfidPanelState extends State<AdminRfidPanel> {
   String? _error;
   String? _result;
 
+  Future<void> _importTablets() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final result = await widget.api.importTablets();
+      if (!mounted) return;
+      setState(() {
+        _result =
+            'Tablets: ${result.created} novos · ${result.updated} com etiqueta '
+            'trocada · ${result.unchanged} sem mudança';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error is ApiException
+              ? error.message
+              : 'Não foi possível importar os tablets.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _update({bool importSheet = false}) async {
     setState(() {
       _busy = true;
@@ -71,6 +98,11 @@ class _AdminRfidPanelState extends State<AdminRfidPanel> {
                 onPressed: _busy ? null : () => _update(importSheet: true),
                 icon: const Icon(Icons.download_outlined),
                 label: const Text('Importar da planilha'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _importTablets,
+                icon: const Icon(Icons.tablet_mac_outlined),
+                label: const Text('Importar tablets da planilha'),
               ),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _update(),
