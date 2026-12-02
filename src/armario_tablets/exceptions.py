@@ -79,3 +79,19 @@ class RfidSourceUnavailableError(AppError):
 
 class RfidSourceUnconfiguredError(AppError):
     """IDs da planilha e das abas RFID ausentes ou inválidos."""
+
+
+class TabletImportInvalidError(AppError):
+    """Aba Tablets com cabeçalho, tamanho ou linhas inválidas; nada é importado."""
+
+
+class TabletImportConflictError(AppError):
+    """Etiqueta já usada por outro tablet, ou troca de etiqueta de tablet retirado."""
+
+
+class TabletSheetUnavailableError(AppError):
+    """Planilha dos tablets não respondeu (leitura ou atualização)."""
+
+
+class TabletSheetUnconfiguredError(AppError):
+    """Falta configurar a planilha dos tablets."""

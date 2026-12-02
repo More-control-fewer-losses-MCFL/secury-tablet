@@ -34,6 +34,8 @@ class CheckoutOut(BaseModel):
     items: list[CheckoutItemOut]
     duplicate_event: bool = False
     divergence: str | None = None
+    # Demonstração: a tela mostra o botão para confirmar a retirada sem leitor físico.
+    manual_confirmation_available: bool = False
 
 
 class ReconcileIn(BaseModel):

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from armario_tablets.config import Settings
+from armario_tablets.integrations.google_tablet_sheet import TabletSheetPublisher, snapshot_of
 from armario_tablets.integrations.simulated_hardware import Hardware
 from armario_tablets.repositories.cabinet_repository import CabinetRepository
 from armario_tablets.repositories.checkout_repository import CheckoutRepository
@@ -23,6 +24,7 @@ from armario_tablets.services.monitoring_service import MonitoringService
 from armario_tablets.services.professor_auth_service import ProfessorAuthService
 from armario_tablets.services.professor_sync_service import ProfessorSyncService
 from armario_tablets.services.return_service import ReturnService
+from armario_tablets.services.tablet_sync_service import TabletSyncService
 
 
 @dataclass
@@ -39,6 +41,8 @@ class Services:
     tablets: TabletRepository
     professor_auth: ProfessorAuthService
     professor_sync: ProfessorSyncService
+    tablet_sync: TabletSyncService
+    tablet_publisher: TabletSheetPublisher
     monitoring: MonitoringService
 
 
@@ -48,6 +52,7 @@ def build_services(
     settings: Settings,
     *,
     poll_interval_seconds: float = 0.1,
+    tablet_publisher: TabletSheetPublisher | None = None,
 ) -> Services:
     professors = ProfessorRepository(db)
     tablets = TabletRepository(db)
@@ -63,6 +68,13 @@ def build_services(
         poll_interval_seconds,
     )
     inventory = InventoryService(tablets, hardware.tablet_reader)
+    publisher = tablet_publisher or TabletSheetPublisher.from_settings(settings)
+
+    def publish_status() -> None:
+        # Retrato lido aqui (mesma sessão); o envio HTTP roda em segundo plano.
+        publisher.publish_in_background(snapshot_of(tablets.list_all()))
+
+    on_change = publish_status if publisher.enabled else None
     checkout = CheckoutService(
         db,
         badges,
@@ -72,12 +84,17 @@ def build_services(
         events,
         inventory,
         settings.reservation_ttl_minutes,
+        on_inventory_change=on_change,
     )
-    returns = ReturnService(db, cabinets, checkouts, tablets, events, inventory)
+    returns = ReturnService(
+        db, cabinets, checkouts, tablets, events, inventory, on_inventory_change=on_change
+    )
     return Services(
         badges=badges,
         professor_auth=ProfessorAuthService(db, professors),
         professor_sync=ProfessorSyncService(db, professors),
+        tablet_sync=TabletSyncService(db, tablets),
+        tablet_publisher=publisher,
         availability=AvailabilityService(tablets),
         checkout=checkout,
         returns=returns,

@@ -186,6 +186,7 @@ class CheckoutResult {
     required this.items,
     required this.duplicateEvent,
     required this.divergence,
+    this.manualConfirmationAvailable = false,
   });
 
   final int sessionId;
@@ -197,6 +198,9 @@ class CheckoutResult {
   final List<CheckoutItem> items;
   final bool duplicateEvent;
   final String? divergence;
+
+  /// Demonstração sem leitor físico: a tela oferece o botão de confirmar retirada.
+  final bool manualConfirmationAvailable;
 
   factory CheckoutResult.fromJson(Map<String, dynamic> json) => CheckoutResult(
     sessionId: _asInt(json['session_id']),
@@ -210,6 +214,7 @@ class CheckoutResult {
         .toList(growable: false),
     duplicateEvent: json['duplicate_event'] == true,
     divergence: json['divergence']?.toString(),
+    manualConfirmationAvailable: json['manual_confirmation_available'] == true,
   );
 }
 

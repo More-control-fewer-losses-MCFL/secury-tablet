@@ -50,7 +50,20 @@ class Settings(BaseSettings):
     rfid_sheets_spreadsheet_id: str = ""
     rfid_sheets_gids: str = ""
     rfid_sheets_max_rows: int = Field(default=5000, ge=1, le=10000)
+    # Aba com a lista de tablets (patrimônio + etiqueta RFID) na mesma planilha das leituras.
+    tablets_sheets_tab: str = "Tablets"
+    tablets_sheets_max_rows: int = Field(default=500, ge=1, le=2000)
+    # App da Web do Apps Script que recebe o status dos tablets. A URL é um segredo:
+    # quem a conhece consegue escrever na aba. Nunca registrar em log nem versionar.
+    tablets_sheets_webapp_url: SecretStr | None = None
+    # Demonstração: sem leitor físico, o professor confirma a retirada/devolução na tela.
+    # Só vale com HARDWARE_SIMULATED=true; some quando o leitor real entrar.
+    manual_confirmation_enabled: bool = False
     log_level: str = "INFO"
+
+    @property
+    def manual_confirmation_active(self) -> bool:
+        return self.hardware_simulated and self.manual_confirmation_enabled
 
     @property
     def mysql_db(self) -> str:

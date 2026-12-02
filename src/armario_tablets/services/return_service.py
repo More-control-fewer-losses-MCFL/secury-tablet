@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -30,8 +31,10 @@ class ReturnService:
         tablets: TabletRepository,
         events: EventRepository,
         inventory: InventoryService,
+        on_inventory_change: Callable[[], None] | None = None,
     ) -> None:
         self._db = db
+        self._on_inventory_change = on_inventory_change
         self._cabinets = cabinets
         self._checkouts = checkouts
         self._tablets = tablets
@@ -122,7 +125,26 @@ class ReturnService:
                     "unknown_tags": max(unknown, 0),
                 },
             )
-            return self._result(session_id, divergence=divergence)
+            result = self._result(session_id, divergence=divergence)
+        self._notify_inventory_change()
+        return result
+
+    def simulate_return(self, session_id: int) -> CheckoutOut:
+        """Demonstração sem leitor: confirma como se todos os tablets em uso voltassem."""
+        items = self._checkouts.list_active_items(session_id)
+        present = {item.tablet.rfid_tag_uid for item in items}
+        return self.reconcile(
+            session_id, f"manual-return-{session_id}-{len(items)}", present, source="manual"
+        )
+
+    def _notify_inventory_change(self) -> None:
+        """Avisa a planilha depois do commit; falha aqui nunca desfaz a devolução."""
+        if self._on_inventory_change is None:
+            return
+        try:
+            self._on_inventory_change()
+        except Exception:
+            logger.exception("Falha ao preparar a atualização da planilha dos tablets.")
 
     def _match_items(self, session_id: int, present: set[str], now: datetime):
         returned: list[str] = []

@@ -17,6 +17,7 @@ from armario_tablets.api.routes import (
     professors,
     returns,
     rfid,
+    tablet_sync,
     tablets,
     terminal,
 )
@@ -46,6 +47,10 @@ STATUS_BY_ERROR: dict[type[exc.AppError], int] = {
     exc.RfidImportInvalidError: 422,
     exc.RfidSourceUnavailableError: 502,
     exc.RfidSourceUnconfiguredError: 503,
+    exc.TabletImportInvalidError: 422,
+    exc.TabletImportConflictError: 409,
+    exc.TabletSheetUnavailableError: 502,
+    exc.TabletSheetUnconfiguredError: 503,
 }
 
 
@@ -98,6 +103,7 @@ def create_app() -> FastAPI:
         professor_sync,
         professor_auth,
         rfid,
+        tablet_sync,
     ):
         app.include_router(module.router)
     app.include_router(professors.admin_router)
