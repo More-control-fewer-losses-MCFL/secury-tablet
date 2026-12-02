@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
@@ -74,8 +75,10 @@ class CheckoutService:
         events: EventRepository,
         inventory: InventoryService,
         reservation_ttl_minutes: int = 10,
+        on_inventory_change: Callable[[], None] | None = None,
     ) -> None:
         self._db = db
+        self._on_inventory_change = on_inventory_change
         self._badges = badges
         self._cabinets = cabinets
         self._checkouts = checkouts
@@ -243,8 +246,31 @@ class CheckoutService:
             )
             result = self.get_result(session_id, divergence=divergence)
             cabinet_code = cabinet.code
+        self._notify_inventory_change()
         self._cabinets.relock(cabinet_code)
         return result
+
+    def simulate_withdrawal(self, session_id: int) -> CheckoutOut:
+        """Demonstração sem leitor: confirma como se os tablets pedidos tivessem saído.
+
+        Faz de conta que o leitor deixou de ver os primeiros N tablets disponíveis e
+        passa pelo mesmo caminho da leitura real (`confirm_checkout`). Só a API chama,
+        e só com MANUAL_CONFIRMATION_ENABLED e hardware simulado.
+        """
+        session = self._get_session(session_id)
+        available = self._tablets.list_available()
+        taken = {t.rfid_tag_uid for t in available[: session.requested_quantity]}
+        present = {t.rfid_tag_uid for t in available} - taken
+        return self.confirm_checkout(session_id, f"manual-{session_id}", present, source="manual")
+
+    def _notify_inventory_change(self) -> None:
+        """Avisa a planilha depois do commit; falha aqui nunca desfaz a retirada."""
+        if self._on_inventory_change is None:
+            return
+        try:
+            self._on_inventory_change()
+        except Exception:
+            logger.exception("Falha ao preparar a atualização da planilha dos tablets.")
 
     def _close_withdrawal(
         self, session: CheckoutSession, cabinet: Cabinet, taken: int, now: datetime
