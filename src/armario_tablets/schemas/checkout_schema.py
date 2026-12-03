@@ -9,7 +9,15 @@ class CheckoutRequestIn(BaseModel):
     badge_uid: str | None = None
     quantity: int = Field(gt=0, le=50)
     purpose: str = Field(min_length=3, max_length=200)
-    class_name: str | None = Field(default=None, max_length=100)
+    class_name: str = Field(max_length=100)
+
+    @field_validator("class_name")
+    @classmethod
+    def _require_class_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Informe a turma.")
+        return value
 
     @field_validator("badge_uid")
     @classmethod

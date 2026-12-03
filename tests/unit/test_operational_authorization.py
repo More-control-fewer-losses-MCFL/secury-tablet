@@ -49,7 +49,7 @@ def teacher_headers(client, badge=ACTIVE_BADGE):
         (
             "POST",
             "/checkout-requests",
-            {"badge_uid": ACTIVE_BADGE, "quantity": 1, "purpose": "Aula"},
+            {"badge_uid": ACTIVE_BADGE, "quantity": 1, "purpose": "Aula", "class_name": "Turma A"},
         ),
         ("POST", "/returns/reconcile", {"session_id": 1, "event_id": "return-001"}),
     ],
@@ -90,7 +90,12 @@ def test_teacher_cannot_switch_badge_or_read_other_profile(auth_client):
     response = auth_client.post(
         "/checkout-requests",
         headers=headers,
-        json={"badge_uid": OTHER_ACTIVE_BADGE, "quantity": 1, "purpose": "Aula"},
+        json={
+            "badge_uid": OTHER_ACTIVE_BADGE,
+            "quantity": 1,
+            "purpose": "Aula",
+            "class_name": "Turma A",
+        },
     )
     assert response.status_code == 403
     assert (
@@ -157,7 +162,7 @@ def test_teacher_can_checkout_without_password(auth_client):
     response = auth_client.post(
         "/checkout-requests",
         headers=headers,
-        json={"badge_uid": ACTIVE_BADGE, "quantity": 1, "purpose": "Aula"},
+        json={"badge_uid": ACTIVE_BADGE, "quantity": 1, "purpose": "Aula", "class_name": "Turma A"},
     )
     assert response.status_code == 201 and response.json()["status"] == "UNLOCKED"
 

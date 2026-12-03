@@ -337,7 +337,12 @@ def client(db, flow):
 def test_api_confirm_simulated_flow(client, flow):
     created = client.post(
         "/checkout-requests",
-        json={"badge_uid": ACTIVE_BADGE, "quantity": 5, "purpose": "Aula de campo"},
+        json={
+            "badge_uid": ACTIVE_BADGE,
+            "quantity": 5,
+            "purpose": "Aula de campo",
+            "class_name": "Turma A",
+        },
     )
     assert created.status_code == 201
     assert created.json()["manual_confirmation_available"] is True
@@ -358,7 +363,12 @@ def test_api_manual_confirmation_is_off_by_default(client, flow):
     flow.settings.manual_confirmation_enabled = False
     created = client.post(
         "/checkout-requests",
-        json={"badge_uid": ACTIVE_BADGE, "quantity": 2, "purpose": "Aula de campo"},
+        json={
+            "badge_uid": ACTIVE_BADGE,
+            "quantity": 2,
+            "purpose": "Aula de campo",
+            "class_name": "Turma A",
+        },
     ).json()
     assert created["manual_confirmation_available"] is False
     assert (
