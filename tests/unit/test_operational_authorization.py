@@ -233,7 +233,7 @@ def test_teacher_sees_availability_but_not_full_inventory(auth_client):
     headers = teacher_headers(auth_client)
     available = auth_client.get("/tablets/available", headers=headers)
     assert available.status_code == 200
-    assert available.json() == {"available": 5, "total": 5, "tablets": []}
+    assert available.json() == {"available": 5, "total": 5, "reserved_now": 0, "tablets": []}
     assert "asset_code" not in available.text
     full_inventory = auth_client.get("/tablets", headers=headers)
     assert full_inventory.status_code == 403
@@ -269,4 +269,4 @@ def test_teacher_availability_never_loads_asset_details(auth_client, services, m
     monkeypatch.setattr(services.tablets, "list_available", forbidden)
     response = auth_client.get("/tablets/available", headers=headers)
     assert response.status_code == 200
-    assert response.json() == {"available": 5, "total": 5, "tablets": []}
+    assert response.json() == {"available": 5, "total": 5, "reserved_now": 0, "tablets": []}

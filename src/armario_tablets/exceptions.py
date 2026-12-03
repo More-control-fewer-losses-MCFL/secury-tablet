@@ -61,6 +61,14 @@ class ProfessorLoginInvalidError(AppError):
     """Generic login error that does not disclose account existence or status."""
 
 
+class ProfessorEmailRequiredError(AppError):
+    """O cadastro novo precisa do e-mail de contato."""
+
+
+class ProfessorDeletionBlockedError(AppError):
+    """O professor ainda tem tablet retirado ou retirada em andamento."""
+
+
 class ProfessorRegistrationConflictError(AppError):
     """Matrícula ou crachá já vinculado a um cadastro."""
 
@@ -95,3 +103,39 @@ class TabletSheetUnavailableError(AppError):
 
 class TabletSheetUnconfiguredError(AppError):
     """Falta configurar a planilha dos tablets."""
+
+
+class TabletNotFoundError(AppError):
+    """Tablet não cadastrado."""
+
+
+class MaintenanceDateError(AppError):
+    """Data de saída ou de devolução da manutenção fora do permitido."""
+
+
+class TabletStateError(AppError):
+    """A operação não é permitida no estado atual do tablet."""
+
+
+class NotificationNotFoundError(AppError):
+    """Aviso não encontrado (ou de outro professor)."""
+
+
+class BookingNotFoundError(AppError):
+    """Agendamento não encontrado."""
+
+
+class BookingForbiddenError(AppError):
+    """O agendamento pertence a outro professor."""
+
+
+class BookingInvalidError(AppError):
+    """Data ou horário fora do que pode ser agendado."""
+
+
+class BookingUnavailableError(AppError):
+    """Não há tablets livres suficientes (ou o professor já tem reserva) nesse horário."""
+
+
+class BookingStateError(AppError):
+    """O agendamento não permite esta operação no estado atual."""

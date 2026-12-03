@@ -9,10 +9,12 @@ class ProfessorCredentialsDialog extends StatefulWidget {
   const ProfessorCredentialsDialog({
     required this.professor,
     required this.api,
+    this.currentUsername,
     super.key,
   });
   final Professor professor;
   final SystemApi api;
+  final String? currentUsername;
 
   @override
   State<ProfessorCredentialsDialog> createState() =>
@@ -21,7 +23,7 @@ class ProfessorCredentialsDialog extends StatefulWidget {
 
 class _ProfessorCredentialsDialogState
     extends State<ProfessorCredentialsDialog> {
-  final username = TextEditingController();
+  late final username = TextEditingController(text: widget.currentUsername);
   final password = TextEditingController();
   bool saving = false;
   bool visible = false;

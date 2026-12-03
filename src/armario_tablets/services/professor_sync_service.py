@@ -20,7 +20,7 @@ class ProfessorSyncService:
         try:
             with unit_of_work(self.db):
                 for record in records:
-                    professor = self.professors.get_by_registration(record.registration)
+                    professor = self.professors.get_by_registration(record.registration, lock=True)
                     badge_owner = self.professors.get_by_badge(record.badge_uid)
                     if badge_owner is not None and (
                         professor is None or badge_owner.id != professor.id
@@ -39,8 +39,8 @@ class ProfessorSyncService:
                         result.unchanged += 1
                     else:
                         professor.name = record.name
-                        professor.badge_uid = record.badge_uid
-                        professor.active = record.active
+                        professor.set_badge(record.badge_uid)
+                        professor.set_active(record.active)
                         result.updated += 1
         except IntegrityError:
             raise ProfessorImportConflictError(

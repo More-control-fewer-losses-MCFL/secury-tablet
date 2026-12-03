@@ -260,6 +260,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
             'De ${data.total} tablets cadastrados',
             style: textTheme.bodySmall,
           ),
+          if (data.reservedNow > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            InlineNotice(
+              key: const Key('reserved-now-note'),
+              live: false,
+              color: AppTheme.blue,
+              icon: Icons.event_available_outlined,
+              message: data.reservedNow == 1
+                  ? '1 tablet está reservado por outro professor neste horário.'
+                  : '${data.reservedNow} tablets estão reservados por outros professores neste horário.',
+              hint:
+                  'Sem reserva, você retira só o que sobrar: até ${data.available > data.reservedNow ? data.available - data.reservedNow : 0}.',
+            ),
+          ],
           const Divider(height: AppSpacing.xl),
           if (data.available == 0)
             const Text('Nenhum tablet disponível no momento.')

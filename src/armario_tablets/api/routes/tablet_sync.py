@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from armario_tablets.api.deps import get_services
 from armario_tablets.api.routes.admin import get_admin_session
 from armario_tablets.config import Settings, get_settings
-from armario_tablets.integrations.google_tablet_sheet import read_tablets, snapshot_of
+from armario_tablets.integrations.google_tablet_sheet import read_tablets
 from armario_tablets.schemas.tablet_sync_schema import TabletPublishResult, TabletSyncResult
 from armario_tablets.services.factory import Services
 
@@ -22,12 +22,12 @@ def import_tablets(
 ) -> TabletSyncResult:
     """Cria/atualiza tablets a partir da aba Tablets e atualiza o status na planilha."""
     result = services.tablet_sync.sync(read_tablets(settings))
-    services.tablet_publisher.publish_in_background(snapshot_of(services.tablets.list_all()))
+    services.tablet_publisher.publish_in_background(services.sheet_snapshot())
     return result
 
 
 @router.post("/publicar", response_model=TabletPublishResult)
 def publish_status(services: Services = Depends(get_services)) -> TabletPublishResult:
-    """Reenvia o status de todos os tablets (útil depois de editar a planilha à mão)."""
-    sent = services.tablet_publisher.publish(snapshot_of(services.tablets.list_all()))
+    """Reenvia tablets, Agenda e Usuários (útil depois de editar a planilha à mão)."""
+    sent = services.tablet_publisher.publish(services.sheet_snapshot())
     return TabletPublishResult(sent=sent)

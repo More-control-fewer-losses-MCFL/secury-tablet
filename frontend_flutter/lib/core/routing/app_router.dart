@@ -9,6 +9,7 @@ import '../../features/home/teacher_home_page.dart';
 import '../../features/movements/checkout_page.dart';
 import '../../features/movements/returns_page.dart';
 import '../../features/records/history_page.dart';
+import '../../features/schedule/schedule_page.dart';
 import '../../features/settings/settings_page.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/tablets/tablets_page.dart';
@@ -61,6 +62,10 @@ GoRouter createAppRouter(AppController controller) => GoRouter(
         GoRoute(
           path: '/agenda',
           builder: (context, state) => AgendaPage(controller: controller),
+        ),
+        GoRoute(
+          path: '/schedule',
+          builder: (context, state) => SchedulePage(controller: controller),
         ),
         GoRoute(
           path: '/movements',

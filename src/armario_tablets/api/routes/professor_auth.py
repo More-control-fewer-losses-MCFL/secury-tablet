@@ -81,6 +81,7 @@ def set_professor_credentials(
     credential = services.professor_auth.set_credentials(
         professor_id, body.username, body.password.get_secret_value()
     )
+    services.sheet_changed()
     return ProfessorCredentialsOut(
         professor_id=credential.professor_id, username=credential.username
     )

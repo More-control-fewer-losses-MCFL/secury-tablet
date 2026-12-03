@@ -260,8 +260,13 @@ def flow(db):
     return SimpleNamespace(services=services, script=script, settings=settings)
 
 
+def last_tablet_post(script):
+    """Último envio de tablets (depois dele ainda saem a Agenda e os Usuários)."""
+    return [post for post in script.posts if "tablets" in post][-1]["tablets"]
+
+
 def last_statuses(script):
-    return [t["status"] for t in script.posts[-1]["tablets"]]
+    return [t["status"] for t in last_tablet_post(script)]
 
 
 def test_request_five_of_ten_then_confirm_leaves_five(flow):
@@ -390,7 +395,7 @@ def test_api_import_reads_sheet_and_publishes(client, flow, monkeypatch):
     )
     response = client.post("/admin/tablets/importar")
     assert response.status_code == 200 and response.json()["created"] == 1
-    assert len(flow.script.posts[-1]["tablets"]) == 11
+    assert len(last_tablet_post(flow.script)) == 11
 
 
 def test_api_publish_reports_sent_and_unconfigured(client, flow):

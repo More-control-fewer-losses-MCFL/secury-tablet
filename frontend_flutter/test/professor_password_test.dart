@@ -175,11 +175,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('portal-nav-/teachers')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'DEADBEEF');
-    await tester.tap(find.text('Consultar'));
+    await tester.enterText(
+      find.byKey(const Key('professor-directory-search')),
+      'DEADBEEF',
+    );
+    await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Configurar usuário e senha'));
-    await tester.tap(find.text('Configurar usuário e senha'));
+    await tester.ensureVisible(find.text('Configurar acesso por senha'));
+    await tester.tap(find.text('Configurar acesso por senha'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('professor-credential-username')),
@@ -198,7 +201,7 @@ void main() {
       'username': 'teacher.ana',
       'password': _password,
     });
-    expect(find.text('Acesso do professor salvo: teacher.ana'), findsOneWidget);
+    expect(find.text('Acesso por senha · teacher.ana'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -1,5 +1,27 @@
 # Estado da engenharia — Secury Tablet
 
+## Cadastro de professores — prévia local
+
+Branch `feat/melhorias-cadastro-professores`, baseada em `ed4fb3a`. Prévia
+avaliada na cópia `secury-tablet-professores` e pronta para revisão na `main`.
+
+- Diretório administrativo no Flutter com busca e filtros, ficha com acesso por
+  senha, crachá mascarado e número de tablets a devolver.
+- CSV privado com revisão de inclusões, mudanças e erros. A aplicação revalida o
+  lote e exige confirmação para trocas de crachá e desativações.
+- A migração `0006` adiciona a revisão da sessão RFID do professor. A troca de
+  crachá invalida as sessões RFID anteriores e preserva o ID do cadastro.
+- **Buscar último UID** consulta as abas RFID configuradas no Google Sheets e
+  preenche o campo do crachá no cadastro ou na troca. O administrador confere o
+  UID antes de salvar a ficha.
+- A prévia usa MySQL isolado e hardware simulado. Roteiro em
+  [Cadastro de professores](google-sheets-professors.md#prévia--importação-de-csv-privado).
+- Validação local: 191 testes unitários Python, 85 testes Flutter, Ruff e
+  `flutter analyze`. A API local respondeu com MySQL ativo, abriu uma ficha e
+  produziu a prévia CSV sem gravar o cadastro. No Edge, foram verificados o
+  seletor do arquivo, os erros por linha e a gravação de um lote fictício com
+  confirmação explícita de troca de crachá e desativação.
+
 ## Planilha dos tablets ligada ao pedido do professor — 2026-12-02
 
 Estado: **em revisão**. Branch `feat/tablets-planilha` a partir de `main` af7f081.
@@ -601,3 +623,54 @@ A tela grava no MySQL. O teste roda em uma instância separada com dados fictíc
 
 No PR #24, o teste MySQL passou a comparar a revisão aplicada com a revisão
 atual do Alembic. A suíte passou duas vezes no mesmo banco isolado.
+
+
+## Agendamento de tablets, manutenção e avisos (em revisão)
+
+Branch de trabalho empilhada sobre o PR #27. Reservas por dia e por turno (turno 1:
+07:30–11:30 e 13:00–14:30; turno 2: 14:45–17:00 e 18:00–21:45; o professor escolhe o
+turno inteiro ou só uma parte), calendário e tela **Agendar** no Flutter. Na retirada
+sem reserva, o professor leva só o que sobra depois das reservas da parte do dia em
+andamento.
+
+Manutenção exige motivo, data de saída e devolução prevista. Se já houver reservas nos
+dias em que o tablet ficará fora, o sistema corta **só as unidades em excesso** (reserva
+mais recente primeiro), não mexe em nada se a manutenção termina antes do dia reservado,
+grava um aviso no site e envia e-mail ao professor (Apps Script/MailApp, em segundo
+plano). O professor informa um e-mail de contato no cadastro (não serve para entrar no
+site). O admin exclui usuários: o cadastro é anonimizado, o histórico fica como
+"Usuário removido" e as reservas futuras são canceladas.
+
+Migrações 0007 (manutenção), 0008 (e-mail e exclusão) e 0009 (reservas e avisos).
+Validação local: pytest tests/unit e Ruff nos arquivos alterados. Flutter **não** foi
+executado localmente (sem SDK no ambiente): analyze, test e build web dependem do CI.
+Limitações: encerrar a manutenção antes do previsto não devolve as unidades cortadas;
+e-mail exige redeploy do Apps Script e a variável NOTIFY_EMAIL_TOKEN. Sem merge nem deploy.
+
+### Parte 4: planilha (Agenda, Usuários, contadores e e-mail) — em revisão
+
+Código em PR separado, empilhado sobre o PR #29. O servidor passa a enviar, além dos
+tablets (agora com motivo e datas de manutenção), a aba `Agenda` (reservas e retiradas, com
+`Sem agendamento` para retirada sem reserva) e a aba `Usuários` (nome, matrícula, usuário de
+login, situação). Senha, hash, UID do crachá e e-mail de contato **não** vão para a planilha.
+O envio sai depois de retirada, devolução, manutenção, agendar/cancelar e mudanças de
+cadastro de professor ou de login; falha da planilha nunca desfaz a operação.
+`docs/apps-script/Codigo.gs` é o script completo (o `PLANILHA_ID` fica de fora do
+repositório). `docs/planilha-tablets.md` tem os passos de publicação e as fórmulas do
+Resumo ("Reservados agora" e "Livres agora").
+
+Validação: pytest tests/unit (todos passando) e Ruff nos arquivos alterados. O Apps Script
+foi testado em Node, com uma planilha simulada (tablets, agenda, usuários, e-mail com senha,
+texto que parece fórmula) e com os envios reais gerados pelo Python, e depois na planilha
+real (2026-12-03), com dados fictícios que já foram apagados: abas Agenda e Usuários criadas
+na ordem certa, cores, colunas ocultas, colunas novas de Tablets, manutenção, lista vazia e
+contadores do Resumo ("Reservados agora" e "Livres agora", já criados). O teste real achou um
+defeito que o simulador não via: o Apps Script grava como fórmula todo texto que começa com
+`=`, mesmo em célula de formato texto. Corrigido com um apóstrofo na frente (não aparece na
+planilha) e o simulador passou a imitar esse comportamento. O script já está salvo no projeto
+da planilha, mas a implantação publicada ainda é a versão antiga. Nenhum e-mail real foi
+enviado. Pendente, com autorização do usuário: criar `EMAIL_TOKEN`, publicar nova versão da
+implantação (a URL `/exec` não muda; o Google pede autorização do `MailApp`), definir
+`NOTIFY_EMAIL_TOKEN` no Railway ao integrar e conferir as abas no site real. Risco: a
+planilha é compartilhada por link, então nomes, matrículas e usuários de login ficam visíveis
+a quem tiver o link.

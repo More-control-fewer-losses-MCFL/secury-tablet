@@ -17,6 +17,7 @@ from armario_tablets.api.deps import get_db
 from armario_tablets.api.routes.admin import _token_secret, _valid_token
 from armario_tablets.config import Settings, get_settings
 from armario_tablets.models import Professor, ProfessorCredential, TerminalAuthorization
+from armario_tablets.models.professor import INITIAL_RFID_REVISION
 
 TERMINAL_COOKIE = "secury_terminal"
 
@@ -119,6 +120,8 @@ def require_principal(
         terminal_claims = validate_terminal(terminal, settings, db)
         if claims.get("terminal") != terminal_claims.get("sub"):
             raise HTTPException(401, "Sessão vinculada a outro terminal.")
+        if claims.get("rfid_revision", INITIAL_RFID_REVISION) != professor.rfid_revision:
+            raise HTTPException(401, "Sessão do crachá encerrada. Leia o crachá novamente.")
     else:
         raise HTTPException(401, "Sessão inválida.")
     return Principal("professor", professor.id, professor.badge_uid)
