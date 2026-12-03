@@ -41,6 +41,9 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/hardware/events -Heade
 | GET | `/bookings?start=&end=` | Admin vê todas (`professor_id`, `include_cancelled`); professor vê só as suas | 200 |
 | POST | `/bookings` | Cria agendamento (professor: o próprio; admin: informa `professor_id`) | 201 |
 | POST | `/bookings/{id}/cancel` | Cancela agendamento ainda não retirado (dono ou admin) | 200 |
+| GET | `/notifications?unread_only=` | Professor: avisos (ex.: reserva reduzida por manutenção) e quantos faltam ler | 200 |
+| POST | `/notifications/{id}/read` | Professor: marca um aviso como lido | 200 |
+| POST | `/notifications/read-all` | Professor: marca todos como lidos | 200 |
 
 ## Erros
 
