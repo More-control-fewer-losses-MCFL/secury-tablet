@@ -7,6 +7,7 @@ import '../../core/utils/display.dart';
 import '../../models/system_models.dart';
 import '../../services/app_controller.dart';
 import '../../widgets/common_widgets.dart';
+import '../notices/notices_card.dart';
 import 'portal_welcome.dart';
 
 /// Personal self-service overview. Ownership remains enforced by the API.
@@ -77,6 +78,11 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                 // navigation; the band keeps only the history shortcut.
                 shortcuts: const [
                   PortalShortcut(
+                    'Agendar tablets',
+                    Icons.event_available_outlined,
+                    '/schedule',
+                  ),
+                  PortalShortcut(
                     'Consultar histórico',
                     Icons.history_outlined,
                     '/history',
@@ -84,6 +90,7 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),
+              NoticesCard(api: widget.controller.api),
               _AvailabilityFocus(availability: result.availability),
               const SizedBox(height: AppSpacing.lg),
               SectionCard(

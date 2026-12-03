@@ -72,6 +72,7 @@ void main() {
     expect(controller.isTeacher, true);
     expect(controller.canAccessRoute('/movements'), true);
     expect(controller.canAccessRoute('/totem'), true);
+    expect(controller.canAccessRoute('/schedule'), true);
     expect(controller.canAccessRoute('/agenda'), false);
     expect(controller.canAccessRoute('/alerts'), false);
     expect(controller.canAccessRoute('/teachers'), false);
@@ -86,6 +87,7 @@ void main() {
     expect(controller.canAccessRoute('/movements'), false);
     expect(controller.canAccessRoute('/totem'), false);
     expect(controller.canAccessRoute('/alerts'), true);
+    expect(controller.canAccessRoute('/schedule'), true);
     controller.dispose();
   });
 

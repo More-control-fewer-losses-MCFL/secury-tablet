@@ -84,6 +84,9 @@ class ApiException implements Exception {
           'A quantidade solicitada excede os tablets disponíveis.',
       'CabinetBusyError': 'Há uma operação em andamento neste armário.',
       'CabinetNotFoundError': 'Armário não encontrado.',
+      'TabletNotFoundError': 'Tablet não encontrado.',
+      'TabletStateError':
+          'O estado atual do tablet não permite esta operação. Atualize a lista.',
       'SessionNotFoundError': 'Solicitação não encontrada.',
       'InvalidSessionStateError':
           'A solicitação não permite esta operação no estado atual.',
@@ -98,6 +101,21 @@ class ApiException implements Exception {
           'A matrícula ou o crachá já está vinculado a um professor.',
       'ProfessorImportConflictError':
           'A importação conflita com cadastros existentes.',
+      'ProfessorEmailRequiredError': 'Informe o e-mail de contato do professor.',
+      'NotificationNotFoundError': 'Aviso não encontrado.',
+      'BookingNotFoundError': 'Agendamento não encontrado.',
+      'BookingForbiddenError': 'Esse agendamento é de outro professor.',
+      'BookingInvalidError': 'Essa data ou esse horário não pode ser agendado.',
+      'BookingUnavailableError':
+          'Não há tablets livres suficientes nesse horário.',
+      'BookingStateError':
+          'Só dá para cancelar agendamento que ainda não foi retirado.',
+      'ProfessorDeletionBlockedError':
+          'Este professor ainda tem tablet retirado ou uma retirada em '
+          'andamento. Registre a devolução antes de excluir.',
+      'MaintenanceDateError':
+          'Confira as datas: a saída não pode ser futura e a devolução '
+          'prevista não pode ser antes da saída nem uma data que já passou.',
     };
     // Authentication through RFID requires a separately authorized terminal.
     const terminalMessages = {
@@ -105,7 +123,24 @@ class ApiException implements Exception {
       'Terminal não autorizado ou revogado.',
       'Sessão vinculada a outro terminal.',
     };
+    // Mensagens de agendamento são frases curtas escritas pela própria API
+    // (ex.: "Só há 2 tablet(s) livre(s) nesse horário"); são úteis ao usuário.
+    const bookingCodes = {
+      'BookingNotFoundError',
+      'BookingForbiddenError',
+      'BookingInvalidError',
+      'BookingUnavailableError',
+      'BookingStateError',
+    };
     final code = data['code'];
+    final apiMessage = data['detail'];
+    if (code is String &&
+        bookingCodes.contains(code) &&
+        apiMessage is String &&
+        apiMessage.trim().isNotEmpty &&
+        apiMessage.length <= 200) {
+      return ApiException(apiMessage.trim(), statusCode: status);
+    }
     if (code is String && businessMessages.containsKey(code)) {
       return ApiException(businessMessages[code]!, statusCode: status);
     }
@@ -119,11 +154,17 @@ class ApiException implements Exception {
     if (status == 400 || status == 422) {
       const fields = {
         'username': 'Usuário',
+        'email': 'E-mail de contato',
         'password': 'Senha',
         'badge_uid': 'Leitura do crachá',
         'quantity': 'Quantidade',
         'purpose': 'Finalidade',
         'class_name': 'Turma',
+        'date': 'Data',
+        'slot': 'Horário',
+        'reason': 'Motivo',
+        'starts_on': 'Data de saída',
+        'return_on': 'Devolução prevista',
         'since': 'Data inicial',
         'until': 'Data final',
       };

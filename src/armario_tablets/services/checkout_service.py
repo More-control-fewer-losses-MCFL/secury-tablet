@@ -31,6 +31,7 @@ from armario_tablets.schemas.event_schema import EventType
 from armario_tablets.services.badge_service import BadgeService
 from armario_tablets.services.cabinet_service import CabinetService
 from armario_tablets.services.inventory_service import InventoryService
+from armario_tablets.services.schedule_service import ScheduleService
 from armario_tablets.utils.datetime_utils import ensure_utc, utcnow
 
 logger = logging.getLogger(__name__)
@@ -76,8 +77,10 @@ class CheckoutService:
         inventory: InventoryService,
         reservation_ttl_minutes: int = 10,
         on_inventory_change: Callable[[], None] | None = None,
+        schedule: ScheduleService | None = None,
     ) -> None:
         self._db = db
+        self._schedule = schedule
         self._on_inventory_change = on_inventory_change
         self._badges = badges
         self._cabinets = cabinets
@@ -118,10 +121,21 @@ class CheckoutService:
             if self._expire_stale_sessions(cabinet):
                 raise CabinetBusyError("Já existe uma retirada em andamento neste armário.")
             available = self._tablets.count_available()
-            if quantity > available:
-                raise InsufficientAvailabilityError(
-                    f"Solicitados {quantity}, mas só há {available} disponível(is)."
+            reserved = 0
+            booking_id = None
+            if self._schedule is not None:
+                # Reservas de outros professores para este horário não podem ser retiradas.
+                reserved = self._schedule.reserved_by_others_now(professor.id)
+                booking_id = self._schedule.booking_id_now(professor.id)
+            free = max(available - reserved, 0)
+            if quantity > free:
+                detail = (
+                    f"Solicitados {quantity}, mas só há {free} disponível(is)."
+                    if reserved == 0
+                    else f"Solicitados {quantity}, mas só há {free} livre(s) agora; "
+                    f"{reserved} estão reservados para agendamentos deste horário."
                 )
+                raise InsufficientAvailabilityError(detail)
             session = self._checkouts.add_session(
                 CheckoutSession(
                     professor_id=professor.id,
@@ -129,6 +143,7 @@ class CheckoutService:
                     requested_quantity=quantity,
                     purpose=purpose,
                     class_name=class_name,
+                    booking_id=booking_id,
                     status=SessionStatus.PENDING,
                 )
             )
@@ -230,6 +245,8 @@ class CheckoutService:
                         session=session, tablet=tablet, checked_out_at=now, status=ItemStatus.ACTIVE
                     )
                 )
+            if withdrawn and session.booking_id is not None and self._schedule is not None:
+                self._schedule.mark_fulfilled(session.booking_id)
             divergence = self._close_withdrawal(session, cabinet, len(withdrawn), now)
             self._events.record(
                 cabinet_id=cabinet.id,

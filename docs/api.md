@@ -33,6 +33,17 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/hardware/events -Heade
 | POST | `/returns/reconcile` | Concilia a devolução tablet a tablet | 200 |
 | POST | `/hardware/events` | Recebe eventos do controlador (idempotente) | 200 |
 | GET | `/history` | Histórico paginado (`status`, `professor_id`, `since`, `until`, `limit`≤100, `offset`) | 200 |
+| POST | `/tablets/{id}/maintenance` e `/maintenance/end` | Admin: põe o tablet em manutenção (motivo, saída e devolução prevista, todos obrigatórios) ou confirma a devolução | 200 |
+| POST | `/admin/professors/{id}/delete` | Admin: exclui o cadastro (corpo `{"registration"}` confirma). Apaga dados pessoais, e-mail e login; o histórico fica como "Usuário removido". Recusa se há tablet retirado ou retirada em andamento | 204 |
+| GET | `/schedule/catalog` | Turnos, partes do dia e horários agendáveis | 200 |
+| GET | `/schedule/availability?date=` | Tablets livres em cada parte e em cada opção de turno no dia | 200 |
+| GET | `/schedule/calendar?month=AAAA-MM` | Resumo do mês: reservas e tablets reservados por dia e parte | 200 |
+| GET | `/bookings?start=&end=` | Admin vê todas (`professor_id`, `include_cancelled`); professor vê só as suas | 200 |
+| POST | `/bookings` | Cria agendamento (professor: o próprio; admin: informa `professor_id`) | 201 |
+| POST | `/bookings/{id}/cancel` | Cancela agendamento ainda não retirado (dono ou admin) | 200 |
+| GET | `/notifications?unread_only=` | Professor: avisos (ex.: reserva reduzida por manutenção) e quantos faltam ler | 200 |
+| POST | `/notifications/{id}/read` | Professor: marca um aviso como lido | 200 |
+| POST | `/notifications/read-all` | Professor: marca todos como lidos | 200 |
 
 ## Erros
 
@@ -41,8 +52,8 @@ Corpo: `{"code": "NomeDoErro", "detail": "mensagem"}`.
 | Status | Quando |
 |---|---|
 | 403 | `ProfessorInactiveError` — cadastro inativo |
-| 404 | `ProfessorNotFoundError`, `SessionNotFoundError`, `CabinetNotFoundError` |
-| 409 | `InsufficientAvailabilityError`, `CabinetBusyError`, `InvalidSessionStateError` |
+| 404 | `ProfessorNotFoundError`, `SessionNotFoundError`, `CabinetNotFoundError`, `BookingNotFoundError` |
+| 409 | `InsufficientAvailabilityError`, `CabinetBusyError`, `InvalidSessionStateError`, `BookingUnavailableError`, `BookingStateError` |
 | 422 | Corpo inválido ou UID mal formatado (hexadecimal, 4–32 caracteres) |
 | 502 | `LockError` (fechadura não confirmou), `ReaderError` (leitor falhou) |
 

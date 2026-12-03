@@ -650,3 +650,34 @@ CI do PR #24: o job MySQL aplicou 0005, mas o teste de credenciais exigia
 0004. A checagem agora acompanha as revisões do Alembic e a preparação
 dos testes limpa a tabela de leituras RFID. Duas execuções locais no mesmo
 MySQL 8.4 descartável passaram com 28 testes cada.
+
+
+## Agendamento, manutenção com reservas e avisos
+
+Escopo e regras: `docs/agendamento.md`, `docs/planilha-tablets.md` e
+`docs/professores-email-exclusao.md`. Cadeia de migrações: 0006 (PR #27) → 0007
+manutenção → 0008 e-mail/exclusão → 0009 reservas e avisos. A branch depende do PR #27
+estar integrado; o rascunho PR #28 (manutenção v1, migração 0006 repetida) deve ser
+substituído, não integrado.
+
+Pontos para o próximo revisor: capacidade por dia em `ScheduleService`
+(`_out_on`, `reconcile_capacity`); corte parcial e avisos em
+`NotificationService`; e-mail em `integrations/google_mailer.py` (falha nunca desfaz a
+operação); telas em `frontend_flutter/lib/features/schedule` e `notices`.
+Flutter só foi conferido pelo CI; o CI do PR #28 mostrou estouro de largura na janela
+de manutenção (Row com texto longo na fonte de teste), já corrigido com Wrap.
+
+Parte 4 (planilha), PR separado sobre o #29: `services/sheet_snapshot.py` monta o retrato
+(tablets, Agenda, Usuários); `TabletSheetPublisher.publish` envia nessa ordem e
+`Services.sheet_changed` é chamado depois do commit em agendar/cancelar e nas rotas de
+professor (criar, editar, ativar, excluir, login, importações). Os testes antigos do
+publicador passaram a procurar o último envio de `tablets`, porque agora a Agenda e os
+Usuários saem depois. `docs/apps-script/Codigo.gs` foi validado em Node e na planilha real
+(abas, formatos, contadores do Resumo). Lá apareceu que o Apps Script transforma em fórmula
+todo texto que começa com `=`, mesmo em célula de texto; o script agora põe um apóstrofo na
+frente (`textoSeguro`). O código já está salvo no projeto da planilha, mas a implantação
+ainda é a versão antiga (ver `docs/planilha-tablets.md`).
+
+Três próximos itens: criar `EMAIL_TOKEN`, publicar a nova versão do Apps Script e conferir
+as abas no site real (com autorização do usuário); integrar o PR #27 e reapontar a cadeia; decidir se o admin poderá
+reservar em nome do professor.

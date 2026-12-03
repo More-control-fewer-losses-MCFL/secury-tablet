@@ -31,6 +31,7 @@ class AppController extends ChangeNotifier {
         '/history',
         '/settings',
         '/alerts',
+        '/schedule',
       }.contains(route);
     }
     if (isTeacher) {
@@ -40,6 +41,7 @@ class AppController extends ChangeNotifier {
         '/returns',
         '/history',
         '/totem',
+        '/schedule',
       }.contains(route);
     }
     return false;

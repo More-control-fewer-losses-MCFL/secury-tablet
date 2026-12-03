@@ -51,8 +51,11 @@ class _ProfessorDetailDialogState extends State<ProfessorDetailDialog> {
   Future<void> _edit(Professor professor) async {
     final saved = await showDialog<Professor>(
       context: context,
-      builder: (_) =>
-          ProfessorFormDialog(api: widget.api, professor: professor),
+      builder: (_) => ProfessorFormDialog(
+        api: widget.api,
+        professor: professor,
+        email: _record?.email,
+      ),
     );
     if (mounted && saved != null) await _refresh();
   }
@@ -114,6 +117,33 @@ class _ProfessorDetailDialogState extends State<ProfessorDetailDialog> {
     }
   }
 
+  Future<void> _delete(AdminProfessor record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteDialog(record: record),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.deleteProfessor(
+        id: record.professor.id,
+        registration: record.professor.registration,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Usuário excluído.')));
+      Navigator.of(context).pop();
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final record = _record;
@@ -145,6 +175,11 @@ class _ProfessorDetailDialogState extends State<ProfessorDetailDialog> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text('Crachá ${record.maskedBadge}'),
+              Text(
+                record.email == null
+                    ? 'Sem e-mail de contato (só recebe avisos no site)'
+                    : 'E-mail de contato · ${record.email}',
+              ),
               Text(
                 record.username == null
                     ? 'Acesso por senha ainda não configurado'
@@ -178,6 +213,15 @@ class _ProfessorDetailDialogState extends State<ProfessorDetailDialog> {
                           ? 'Desativar cadastro'
                           : 'Reativar cadastro',
                     ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('professor-delete'),
+                    onPressed: _busy ? null : () => _delete(record),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Excluir usuário'),
                   ),
                 ],
               ),
@@ -281,4 +325,85 @@ class _BadgeDialogState extends State<_BadgeDialog> {
       ),
     ],
   );
+}
+
+/// Confirmação da exclusão: o admin digita a matrícula para evitar engano.
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({required this.record});
+
+  final AdminProfessor record;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _typed = TextEditingController();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  bool get _matches =>
+      _typed.text.trim().toLowerCase() ==
+      widget.record.professor.registration.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final professor = widget.record.professor;
+    final blocked = widget.record.pendingTablets > 0;
+    return AlertDialog(
+      title: const Text('Excluir usuário'),
+      scrollable: true,
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Isto apaga o nome, a matrícula, o crachá, o e-mail e o acesso '
+              'por senha de ${professor.name}, e cancela as reservas futuras '
+              'dele. Não dá para desfazer. O histórico de retiradas continua, '
+              'como "Usuário removido".',
+            ),
+            if (blocked) ...[
+              const SizedBox(height: AppSpacing.sm),
+              InlineNotice(
+                message:
+                    'Ainda há ${widget.record.pendingTablets} tablet(s) para '
+                    'devolver. O sistema vai recusar a exclusão até a devolução.',
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              key: const Key('professor-delete-confirm'),
+              controller: _typed,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Digite a matrícula ${professor.registration}',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('professor-delete-submit'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: _matches ? () => Navigator.of(context).pop(true) : null,
+          child: const Text('Excluir definitivamente'),
+        ),
+      ],
+    );
+  }
 }

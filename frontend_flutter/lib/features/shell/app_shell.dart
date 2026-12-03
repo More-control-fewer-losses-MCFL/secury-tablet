@@ -38,6 +38,13 @@ class _AppShellState extends State<AppShell> {
       'ACOMPANHAR',
     ),
     _NavItem(
+      'Agendamentos',
+      Icons.event_available_outlined,
+      Icons.event_available,
+      '/schedule',
+      'GERENCIAR',
+    ),
+    _NavItem(
       'Devoluções',
       Icons.assignment_return_outlined,
       Icons.assignment_return,
@@ -93,6 +100,13 @@ class _AppShellState extends State<AppShell> {
       Icons.touch_app_outlined,
       Icons.touch_app,
       '/totem',
+      'MEU ATENDIMENTO',
+    ),
+    _NavItem(
+      'Agendar tablets',
+      Icons.event_available_outlined,
+      Icons.event_available,
+      '/schedule',
       'MEU ATENDIMENTO',
     ),
     _NavItem(

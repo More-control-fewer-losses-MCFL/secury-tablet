@@ -8,10 +8,18 @@ import '../../widgets/common_widgets.dart';
 import 'professor_badge_field.dart';
 
 class ProfessorFormDialog extends StatefulWidget {
-  const ProfessorFormDialog({required this.api, this.professor, super.key});
+  const ProfessorFormDialog({
+    required this.api,
+    this.professor,
+    this.email,
+    super.key,
+  });
 
   final SystemApi api;
   final Professor? professor;
+
+  /// E-mail de contato já cadastrado (ao editar).
+  final String? email;
 
   @override
   State<ProfessorFormDialog> createState() => _ProfessorFormDialogState();
@@ -23,6 +31,7 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
   late final _registration = TextEditingController(
     text: widget.professor?.registration,
   );
+  late final _email = TextEditingController(text: widget.email);
   final _badge = TextEditingController();
   late bool _active = widget.professor?.active ?? true;
   bool _saving = false;
@@ -32,6 +41,7 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
   void dispose() {
     _name.dispose();
     _registration.dispose();
+    _email.dispose();
     _badge.dispose();
     super.dispose();
   }
@@ -48,6 +58,7 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
           ? await widget.api.saveProfessor(
               name: _name.text.trim(),
               registration: _registration.text.trim(),
+              email: _email.text.trim(),
               badgeUid: _badge.text.trim(),
               active: _active,
             )
@@ -55,6 +66,7 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
               id: existing.id,
               name: _name.text.trim(),
               registration: _registration.text.trim(),
+              email: _email.text.trim().isEmpty ? null : _email.text.trim(),
             )).professor;
       if (mounted) Navigator.of(context).pop(saved);
     } on ApiException catch (exception) {
@@ -66,6 +78,18 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Novo cadastro exige o e-mail; ao editar, quem ainda não tem pode salvar
+  /// sem ele, mas o que for digitado precisa ser um e-mail válido.
+  String? _validateEmail(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return widget.professor == null ? 'Informe o e-mail de contato.' : null;
+    }
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text)
+        ? null
+        : 'Informe um e-mail válido.';
   }
 
   @override
@@ -109,6 +133,24 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
                   ),
                   validator: (value) =>
                       value!.trim().isEmpty ? 'Informe a matrícula.' : null,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextFormField(
+                  key: const Key('professor-email'),
+                  controller: _email,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: editing
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  maxLength: 254,
+                  decoration: InputDecoration(
+                    labelText: 'E-mail de contato',
+                    helperText: 'Só para avisos do sistema. Não é o login.',
+                    helperMaxLines: 2,
+                    counterText: '',
+                  ),
+                  validator: _validateEmail,
                 ),
                 if (!editing) ...[
                   const SizedBox(height: AppSpacing.sm),

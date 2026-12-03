@@ -623,3 +623,54 @@ A tela grava no MySQL. O teste roda em uma instância separada com dados fictíc
 
 No PR #24, o teste MySQL passou a comparar a revisão aplicada com a revisão
 atual do Alembic. A suíte passou duas vezes no mesmo banco isolado.
+
+
+## Agendamento de tablets, manutenção e avisos (em revisão)
+
+Branch de trabalho empilhada sobre o PR #27. Reservas por dia e por turno (turno 1:
+07:30–11:30 e 13:00–14:30; turno 2: 14:45–17:00 e 18:00–21:45; o professor escolhe o
+turno inteiro ou só uma parte), calendário e tela **Agendar** no Flutter. Na retirada
+sem reserva, o professor leva só o que sobra depois das reservas da parte do dia em
+andamento.
+
+Manutenção exige motivo, data de saída e devolução prevista. Se já houver reservas nos
+dias em que o tablet ficará fora, o sistema corta **só as unidades em excesso** (reserva
+mais recente primeiro), não mexe em nada se a manutenção termina antes do dia reservado,
+grava um aviso no site e envia e-mail ao professor (Apps Script/MailApp, em segundo
+plano). O professor informa um e-mail de contato no cadastro (não serve para entrar no
+site). O admin exclui usuários: o cadastro é anonimizado, o histórico fica como
+"Usuário removido" e as reservas futuras são canceladas.
+
+Migrações 0007 (manutenção), 0008 (e-mail e exclusão) e 0009 (reservas e avisos).
+Validação local: pytest tests/unit e Ruff nos arquivos alterados. Flutter **não** foi
+executado localmente (sem SDK no ambiente): analyze, test e build web dependem do CI.
+Limitações: encerrar a manutenção antes do previsto não devolve as unidades cortadas;
+e-mail exige redeploy do Apps Script e a variável NOTIFY_EMAIL_TOKEN. Sem merge nem deploy.
+
+### Parte 4: planilha (Agenda, Usuários, contadores e e-mail) — em revisão
+
+Código em PR separado, empilhado sobre o PR #29. O servidor passa a enviar, além dos
+tablets (agora com motivo e datas de manutenção), a aba `Agenda` (reservas e retiradas, com
+`Sem agendamento` para retirada sem reserva) e a aba `Usuários` (nome, matrícula, usuário de
+login, situação). Senha, hash, UID do crachá e e-mail de contato **não** vão para a planilha.
+O envio sai depois de retirada, devolução, manutenção, agendar/cancelar e mudanças de
+cadastro de professor ou de login; falha da planilha nunca desfaz a operação.
+`docs/apps-script/Codigo.gs` é o script completo (o `PLANILHA_ID` fica de fora do
+repositório). `docs/planilha-tablets.md` tem os passos de publicação e as fórmulas do
+Resumo ("Reservados agora" e "Livres agora").
+
+Validação: pytest tests/unit (todos passando) e Ruff nos arquivos alterados. O Apps Script
+foi testado em Node, com uma planilha simulada (tablets, agenda, usuários, e-mail com senha,
+texto que parece fórmula) e com os envios reais gerados pelo Python, e depois na planilha
+real (2026-12-03), com dados fictícios que já foram apagados: abas Agenda e Usuários criadas
+na ordem certa, cores, colunas ocultas, colunas novas de Tablets, manutenção, lista vazia e
+contadores do Resumo ("Reservados agora" e "Livres agora", já criados). O teste real achou um
+defeito que o simulador não via: o Apps Script grava como fórmula todo texto que começa com
+`=`, mesmo em célula de formato texto. Corrigido com um apóstrofo na frente (não aparece na
+planilha) e o simulador passou a imitar esse comportamento. O script já está salvo no projeto
+da planilha, mas a implantação publicada ainda é a versão antiga. Nenhum e-mail real foi
+enviado. Pendente, com autorização do usuário: criar `EMAIL_TOKEN`, publicar nova versão da
+implantação (a URL `/exec` não muda; o Google pede autorização do `MailApp`), definir
+`NOTIFY_EMAIL_TOKEN` no Railway ao integrar e conferir as abas no site real. Risco: a
+planilha é compartilhada por link, então nomes, matrículas e usuários de login ficam visíveis
+a quem tiver o link.

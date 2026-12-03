@@ -1,8 +1,10 @@
 import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
+import '../core/utils/display.dart';
 import '../models/admin_monitoring.dart';
 import '../models/professor_admin.dart';
+import '../models/schedule_models.dart';
 import '../models/system_models.dart';
 
 class SystemApi {
@@ -139,14 +141,26 @@ class SystemApi {
     required int id,
     required String name,
     required String registration,
+    String? email,
   }) async => AdminProfessor.fromJson(
     _asMap(
       await _client.post('/admin/professors/$id/details', {
         'name': name,
         'registration': registration,
+        'email': ?email,
       }),
     ),
   );
+
+  /// Exclui o cadastro (irreversível). A matrícula digitada confirma o alvo.
+  Future<void> deleteProfessor({
+    required int id,
+    required String registration,
+  }) async {
+    await _client.post('/admin/professors/$id/delete', {
+      'registration': registration,
+    });
+  }
 
   Future<AdminProfessor> replaceProfessorBadge({
     required int id,
@@ -204,11 +218,13 @@ class SystemApi {
     required String registration,
     required String? badgeUid,
     required bool active,
+    String? email,
   }) async => Professor.fromJson(
     _asMap(
       await _client.post(id == null ? '/admin/professors' : '/admin/professors/$id', {
         'name': name,
         'registration': registration,
+        'email': ?email,
         'badge_uid': ?badgeUid,
         'active': active,
       }),
@@ -289,6 +305,28 @@ class SystemApi {
         .toList(growable: false);
   }
 
+  /// Admin: tira o tablet de circulação (motivo, dia da saída e devolução
+  /// prevista; os três são obrigatórios).
+  Future<Tablet> startMaintenance(
+    int tabletId, {
+    required String reason,
+    required DateTime startsOn,
+    required DateTime returnOn,
+  }) async => Tablet.fromJson(
+    _asMap(
+      await _client.post('/tablets/$tabletId/maintenance', {
+        'reason': reason,
+        'starts_on': isoDate(startsOn),
+        'return_on': isoDate(returnOn),
+      }),
+    ),
+  );
+
+  /// Admin: encerra a manutenção e devolve o tablet ao estoque.
+  Future<Tablet> endMaintenance(int tabletId) async => Tablet.fromJson(
+    _asMap(await _client.post('/tablets/$tabletId/maintenance/end', {})),
+  );
+
   Future<Availability> availability() async =>
       Availability.fromJson(_asMap(await _client.get('/tablets/available')));
 
@@ -328,6 +366,88 @@ class SystemApi {
       }),
     ),
   );
+
+  /// Quantos tablets estão livres em cada parte e opção do dia.
+  Future<DayAvailability> dayAvailability(DateTime day) async =>
+      DayAvailability.fromJson(
+        _asMap(
+          await _client.get(
+            '/schedule/availability',
+            query: {'date': isoDate(day)},
+          ),
+        ),
+      );
+
+  /// Resumo do mês: capacidade e reservas por dia.
+  Future<MonthCalendar> monthCalendar(int year, int month) async {
+    final text = '$year-${month.toString().padLeft(2, '0')}';
+    return MonthCalendar.fromJson(
+      _asMap(await _client.get('/schedule/calendar', query: {'month': text})),
+    );
+  }
+
+  /// Professor vê só as suas reservas; o admin vê todas.
+  Future<List<Booking>> bookings({
+    required DateTime start,
+    required DateTime end,
+    bool includeCancelled = false,
+  }) async {
+    final value = await _client.get(
+      '/bookings',
+      query: {
+        'start': isoDate(start),
+        'end': isoDate(end),
+        if (includeCancelled) 'include_cancelled': 'true',
+      },
+    );
+    if (value is! List) {
+      throw const FormatException('Formato de reservas inválido.');
+    }
+    return value
+        .map((item) => Booking.fromJson(_asMap(item)))
+        .toList(growable: false);
+  }
+
+  Future<Booking> createBooking({
+    required DateTime day,
+    required String slot,
+    required int quantity,
+    required String purpose,
+    required String className,
+  }) async => Booking.fromJson(
+    _asMap(
+      await _client.post('/bookings', {
+        'date': isoDate(day),
+        'slot': slot,
+        'quantity': quantity,
+        'purpose': purpose,
+        'class_name': className,
+      }),
+    ),
+  );
+
+  Future<Booking> cancelBooking(int bookingId) async => Booking.fromJson(
+    _asMap(await _client.post('/bookings/$bookingId/cancel', {})),
+  );
+
+  /// Avisos do professor (por exemplo, reserva reduzida por manutenção).
+  Future<NoticeList> notices({bool unreadOnly = false}) async =>
+      NoticeList.fromJson(
+        _asMap(
+          await _client.get(
+            '/notifications',
+            query: unreadOnly ? {'unread_only': 'true'} : null,
+          ),
+        ),
+      );
+
+  Future<void> markNoticeRead(int noticeId) async {
+    await _client.post('/notifications/$noticeId/read', {});
+  }
+
+  Future<void> markAllNoticesRead() async {
+    await _client.post('/notifications/read-all', {});
+  }
 
   /// Demonstração sem leitor: confirma a retirada dos tablets pedidos.
   Future<CheckoutResult> confirmWithdrawalSimulated(int sessionId) async =>

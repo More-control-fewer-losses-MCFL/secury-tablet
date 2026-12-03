@@ -1,4 +1,5 @@
 from collections.abc import Collection
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -33,6 +34,18 @@ class TabletRepository:
         )
         return self._db.scalar(query) or 0
 
+    def count_tagged(self) -> int:
+        """Tablets com etiqueta RFID (os que um dia podem ser retirados)."""
+        query = select(func.count()).select_from(Tablet).where(Tablet.rfid_tag_uid.is_not(None))
+        return self._db.scalar(query) or 0
+
+    def maintenance_windows(self) -> list[tuple[date | None, date | None]]:
+        """(saída, devolução prevista) de cada tablet com etiqueta em manutenção."""
+        query = select(Tablet.maintenance_starts_on, Tablet.maintenance_return_on).where(
+            Tablet.status == TabletStatus.MAINTENANCE, Tablet.rfid_tag_uid.is_not(None)
+        )
+        return [(row[0], row[1]) for row in self._db.execute(query)]
+
     def count_by_status(self) -> dict[str, int]:
         rows = self._db.execute(select(Tablet.status, func.count()).group_by(Tablet.status))
         return {status: total for status, total in rows}
@@ -51,6 +64,12 @@ class TabletRepository:
         if not tags:
             return []
         return list(self._db.scalars(select(Tablet).where(Tablet.rfid_tag_uid.in_(tags))))
+
+    def get_by_id(self, tablet_id: int, for_update: bool = False) -> Tablet | None:
+        query = select(Tablet).where(Tablet.id == tablet_id)
+        if for_update:
+            query = query.with_for_update()
+        return self._db.scalar(query)
 
     def get_by_asset_code(self, asset_code: str) -> Tablet | None:
         return self._db.scalar(select(Tablet).where(Tablet.asset_code == asset_code))

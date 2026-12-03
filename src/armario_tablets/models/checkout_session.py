@@ -42,9 +42,11 @@ class CheckoutSession(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     professor_id: Mapped[int] = mapped_column(ForeignKey("professors.id"))
     cabinet_id: Mapped[int] = mapped_column(ForeignKey("cabinets.id"))
+    # Agendamento que esta retirada atende (preenchido quando o professor tinha um).
+    booking_id: Mapped[int | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
     requested_quantity: Mapped[int] = mapped_column(Integer)
     purpose: Mapped[str] = mapped_column(String(200))
-    class_name: Mapped[str | None] = mapped_column(String(100))  # turma/disciplina (opcional)
+    class_name: Mapped[str | None] = mapped_column(String(100))  # turma/disciplina
     status: Mapped[str] = mapped_column(String(20), default=SessionStatus.PENDING)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

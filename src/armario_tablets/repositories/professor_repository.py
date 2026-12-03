@@ -1,7 +1,14 @@
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from armario_tablets.models import CheckoutItem, CheckoutSession, ItemStatus, Professor
+from armario_tablets.models import (
+    CheckoutItem,
+    CheckoutSession,
+    ItemStatus,
+    Professor,
+    ProfessorCredential,
+)
+from armario_tablets.models.checkout_session import IN_FLIGHT_STATUSES
 
 
 class ProfessorRepository:
@@ -18,7 +25,24 @@ class ProfessorRepository:
         return self._db.scalar(query)
 
     def list_all(self) -> list[Professor]:
-        return list(self._db.scalars(select(Professor).order_by(Professor.name)))
+        return list(
+            self._db.scalars(
+                select(Professor).where(Professor.deleted_at.is_(None)).order_by(Professor.name)
+            )
+        )
+
+    def list_with_usernames(self) -> list[tuple[Professor, str | None]]:
+        """Professores ativos no cadastro (não excluídos) e o usuário de login, se houver.
+
+        Devolve só o nome de usuário: a senha e o hash nunca saem do repositório de login.
+        """
+        query = (
+            select(Professor, ProfessorCredential.username)
+            .outerjoin(ProfessorCredential, ProfessorCredential.professor_id == Professor.id)
+            .where(Professor.deleted_at.is_(None))
+            .order_by(Professor.name, Professor.id)
+        )
+        return [(professor, username) for professor, username in self._db.execute(query)]
 
     def add(self, professor: Professor) -> Professor:
         self._db.add(professor)
@@ -34,7 +58,7 @@ class ProfessorRepository:
     def search(
         self, term: str, badge_uid: str | None, active: bool | None, *, offset: int, limit: int
     ) -> list[Professor]:
-        query = select(Professor)
+        query = select(Professor).where(Professor.deleted_at.is_(None))
         if term:
             matches = [
                 Professor.name.icontains(term, autoescape=True),
@@ -49,6 +73,18 @@ class ProfessorRepository:
             query = query.where(Professor.active == active)
         query = query.order_by(Professor.name, Professor.id).offset(offset).limit(limit)
         return list(self._db.scalars(query))
+
+    def has_open_session(self, professor_id: int) -> bool:
+        """Retirada em andamento (pedida e ainda não concluída) do professor."""
+        query = (
+            select(func.count())
+            .select_from(CheckoutSession)
+            .where(
+                CheckoutSession.professor_id == professor_id,
+                CheckoutSession.status.in_(IN_FLIGHT_STATUSES),
+            )
+        )
+        return (self._db.scalar(query) or 0) > 0
 
     def pending_tablets(self, professor_id: int) -> int:
         query = (

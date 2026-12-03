@@ -12,11 +12,13 @@ from armario_tablets.api.routes import (
     events,
     health,
     monitoring,
+    notifications,
     professor_auth,
     professor_sync,
     professors,
     returns,
     rfid,
+    schedule,
     tablet_sync,
     tablets,
     terminal,
@@ -51,6 +53,17 @@ STATUS_BY_ERROR: dict[type[exc.AppError], int] = {
     exc.TabletImportConflictError: 409,
     exc.TabletSheetUnavailableError: 502,
     exc.TabletSheetUnconfiguredError: 503,
+    exc.TabletNotFoundError: 404,
+    exc.TabletStateError: 409,
+    exc.MaintenanceDateError: 422,
+    exc.ProfessorEmailRequiredError: 422,
+    exc.ProfessorDeletionBlockedError: 409,
+    exc.BookingNotFoundError: 404,
+    exc.NotificationNotFoundError: 404,
+    exc.BookingForbiddenError: 403,
+    exc.BookingInvalidError: 422,
+    exc.BookingUnavailableError: 409,
+    exc.BookingStateError: 409,
 }
 
 
@@ -104,6 +117,8 @@ def create_app() -> FastAPI:
         professor_auth,
         rfid,
         tablet_sync,
+        schedule,
+        notifications,
     ):
         app.include_router(module.router)
     app.include_router(professors.admin_router)

@@ -1,13 +1,16 @@
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from armario_tablets.database.session import unit_of_work
 from armario_tablets.exceptions import (
     InvalidUidError,
+    ProfessorDeletionBlockedError,
+    ProfessorEmailRequiredError,
     ProfessorNotFoundError,
     ProfessorRegistrationConflictError,
 )
-from armario_tablets.models import Professor
+from armario_tablets.models import Booking, BookingStatus, Notification, Professor
 from armario_tablets.repositories.professor_credential_repository import (
     ProfessorCredentialRepository,
 )
@@ -18,12 +21,14 @@ from armario_tablets.schemas.professor_schema import (
     ProfessorAdminSummary,
     ProfessorBadgeReplacement,
     ProfessorCreate,
+    ProfessorDeletion,
     ProfessorOut,
     ProfessorProfile,
     ProfessorSearch,
     ProfessorSearchPage,
     ProfessorUpdate,
 )
+from armario_tablets.utils.datetime_utils import utcnow
 from armario_tablets.utils.validators import mask_uid, normalize_uid
 
 PAGE_SIZE = 25
@@ -68,6 +73,8 @@ class ProfessorAdminService:
         )
 
     def create(self, data: ProfessorCreate) -> Professor:
+        if data.email is None:
+            raise ProfessorEmailRequiredError("Informe o e-mail de contato do professor.")
         professor = Professor(**data.model_dump())
         try:
             with unit_of_work(self.db):
@@ -83,6 +90,8 @@ class ProfessorAdminService:
                 professor = self._get(professor_id, lock=True)
                 self._check_registration(data.registration, professor_id)
                 professor.update_registration(name=data.name, registration=data.registration)
+                if "email" in data.model_fields_set:
+                    professor.email = data.email
                 if isinstance(data, ProfessorUpdate):
                     if data.badge_uid is not None:
                         professor.set_badge(data.badge_uid)
@@ -117,9 +126,45 @@ class ProfessorAdminService:
                 )
             professor.set_active(data.active)
 
+    def delete(self, professor_id: int, data: ProfessorDeletion) -> None:
+        """Exclui o cadastro: apaga dados pessoais e login, mantém o histórico anônimo."""
+        with unit_of_work(self.db):
+            professor = self._get(professor_id, lock=True)
+            if professor.registration.casefold() != data.registration.casefold():
+                raise ProfessorRegistrationConflictError(
+                    "A matrícula digitada não confere com a do cadastro."
+                )
+            pending = self.professors.pending_tablets(professor.id)
+            if pending:
+                raise ProfessorDeletionBlockedError(
+                    f"{professor.name} ainda está com {pending} tablet(s) retirado(s). "
+                    "Registre a devolução antes de excluir."
+                )
+            if self.professors.has_open_session(professor.id):
+                raise ProfessorDeletionBlockedError(
+                    f"{professor.name} tem uma retirada em andamento. Aguarde ou cancele antes."
+                )
+            credentials = ProfessorCredentialRepository(self.db)
+            credential = credentials.get_by_professor(professor.id, lock=True)
+            if credential is not None:
+                self.db.delete(credential)
+            # Reservas ainda não retiradas deixam de existir e liberam os tablets.
+            reserved = self.db.scalars(
+                select(Booking).where(
+                    Booking.professor_id == professor.id,
+                    Booking.status == BookingStatus.SCHEDULED,
+                )
+            )
+            for booking in reserved:
+                booking.status = BookingStatus.CANCELLED
+                booking.cancelled_at = utcnow()
+                booking.adjustment_note = "Cancelada: usuário excluído."
+            self.db.execute(delete(Notification).where(Notification.professor_id == professor.id))
+            professor.anonymize()
+
     def _get(self, professor_id: int, *, lock: bool = False) -> Professor:
         professor = self.professors.get_by_id(professor_id, lock=lock)
-        if professor is None:
+        if professor is None or professor.is_deleted:
             raise ProfessorNotFoundError("Professor não cadastrado.")
         return professor
 
@@ -128,6 +173,7 @@ class ProfessorAdminService:
         return ProfessorAdminSummary(
             **ProfessorOut.model_validate(professor).model_dump(),
             masked_badge=mask_uid(professor.badge_uid),
+            email=professor.email,
         )
 
     def _check_registration(self, registration: str, current_id: int | None = None) -> None:
