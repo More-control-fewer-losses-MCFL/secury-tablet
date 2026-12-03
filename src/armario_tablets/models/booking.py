@@ -31,6 +31,10 @@ class Booking(Base):
     booking_date: Mapped[date] = mapped_column(Date)
     slot: Mapped[str] = mapped_column(String(3))
     quantity: Mapped[int] = mapped_column(Integer)
+    # Quantidade pedida originalmente; só difere de `quantity` se a reserva foi reduzida
+    # porque tablets entraram em manutenção.
+    original_quantity: Mapped[int] = mapped_column(Integer)
+    adjustment_note: Mapped[str | None] = mapped_column(String(300))
     purpose: Mapped[str] = mapped_column(String(200))
     class_name: Mapped[str] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(12), default=BookingStatus.SCHEDULED)

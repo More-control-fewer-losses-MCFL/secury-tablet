@@ -1,4 +1,5 @@
 from collections.abc import Collection
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -33,14 +34,17 @@ class TabletRepository:
         )
         return self._db.scalar(query) or 0
 
-    def count_schedulable(self) -> int:
-        """Tablets que podem ser reservados: fora de manutenção e com etiqueta RFID."""
-        query = (
-            select(func.count())
-            .select_from(Tablet)
-            .where(Tablet.status != TabletStatus.MAINTENANCE, Tablet.rfid_tag_uid.is_not(None))
-        )
+    def count_tagged(self) -> int:
+        """Tablets com etiqueta RFID (os que um dia podem ser retirados)."""
+        query = select(func.count()).select_from(Tablet).where(Tablet.rfid_tag_uid.is_not(None))
         return self._db.scalar(query) or 0
+
+    def maintenance_windows(self) -> list[tuple[date | None, date | None]]:
+        """(saída, devolução prevista) de cada tablet com etiqueta em manutenção."""
+        query = select(Tablet.maintenance_starts_on, Tablet.maintenance_return_on).where(
+            Tablet.status == TabletStatus.MAINTENANCE, Tablet.rfid_tag_uid.is_not(None)
+        )
+        return [(row[0], row[1]) for row in self._db.execute(query)]
 
     def count_by_status(self) -> dict[str, int]:
         rows = self._db.execute(select(Tablet.status, func.count()).group_by(Tablet.status))

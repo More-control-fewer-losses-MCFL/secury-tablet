@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # App da Web do Apps Script que recebe o status dos tablets. A URL é um segredo:
     # quem a conhece consegue escrever na aba. Nunca registrar em log nem versionar.
     tablets_sheets_webapp_url: SecretStr | None = None
+    # Senha que o servidor envia ao Apps Script para pedir o envio de e-mails de aviso. É
+    # guardada nas propriedades do script (EMAIL_TOKEN) e nas variáveis do Railway; sem ela
+    # ninguém consegue mandar e-mail só conhecendo a URL. Nunca registrar em log.
+    notify_email_token: SecretStr | None = None
     # Demonstração: sem leitor físico, o professor confirma a retirada/devolução na tela.
     # Só vale com HARDWARE_SIMULATED=true; some quando o leitor real entrar.
     manual_confirmation_enabled: bool = False

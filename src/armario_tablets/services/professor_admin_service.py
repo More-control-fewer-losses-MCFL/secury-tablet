@@ -1,3 +1,4 @@
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -9,7 +10,7 @@ from armario_tablets.exceptions import (
     ProfessorNotFoundError,
     ProfessorRegistrationConflictError,
 )
-from armario_tablets.models import Professor
+from armario_tablets.models import Booking, BookingStatus, Notification, Professor
 from armario_tablets.repositories.professor_credential_repository import (
     ProfessorCredentialRepository,
 )
@@ -27,6 +28,7 @@ from armario_tablets.schemas.professor_schema import (
     ProfessorSearchPage,
     ProfessorUpdate,
 )
+from armario_tablets.utils.datetime_utils import utcnow
 from armario_tablets.utils.validators import mask_uid, normalize_uid
 
 PAGE_SIZE = 25
@@ -146,6 +148,18 @@ class ProfessorAdminService:
             credential = credentials.get_by_professor(professor.id, lock=True)
             if credential is not None:
                 self.db.delete(credential)
+            # Reservas ainda não retiradas deixam de existir e liberam os tablets.
+            reserved = self.db.scalars(
+                select(Booking).where(
+                    Booking.professor_id == professor.id,
+                    Booking.status == BookingStatus.SCHEDULED,
+                )
+            )
+            for booking in reserved:
+                booking.status = BookingStatus.CANCELLED
+                booking.cancelled_at = utcnow()
+                booking.adjustment_note = "Cancelada: usuário excluído."
+            self.db.execute(delete(Notification).where(Notification.professor_id == professor.id))
             professor.anonymize()
 
     def _get(self, professor_id: int, *, lock: bool = False) -> Professor:

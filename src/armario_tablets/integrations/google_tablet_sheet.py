@@ -189,15 +189,24 @@ class TabletSheetPublisher:
         return len(rows)
 
     def _post(self, client: httpx.Client, rows: list[dict]) -> None:
-        response = client.post(self._url, json={"tablets": rows})
-        if response.status_code in (302, 303):
-            location = response.headers.get("location", "")
-            parts = urlsplit(location)
-            host = parts.hostname or ""
-            if parts.scheme != "https" or not (
-                host.endswith(".googleusercontent.com") or host == "script.google.com"
-            ):
-                raise ValueError("Redirecionamento inesperado")
-            response = client.get(location)
-        if response.status_code != 200 or not response.text.startswith("ok:"):
-            raise ValueError("Resposta inesperada")
+        post_to_webapp(client, self._url, {"tablets": rows})
+
+
+def post_to_webapp(client: httpx.Client, url: str, payload: dict) -> None:
+    """Envia um JSON ao app da Web do Apps Script e confere a resposta ("ok:...").
+
+    O Apps Script responde com um redirecionamento: só seguimos se for para o Google.
+    Levanta ValueError se algo vier diferente do esperado.
+    """
+    response = client.post(url, json=payload)
+    if response.status_code in (302, 303):
+        location = response.headers.get("location", "")
+        parts = urlsplit(location)
+        host = parts.hostname or ""
+        if parts.scheme != "https" or not (
+            host.endswith(".googleusercontent.com") or host == "script.google.com"
+        ):
+            raise ValueError("Redirecionamento inesperado")
+        response = client.get(location)
+    if response.status_code != 200 or not response.text.startswith("ok:"):
+        raise ValueError("Resposta inesperada")

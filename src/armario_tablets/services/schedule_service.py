@@ -1,13 +1,19 @@
 """Agendamento de tablets por dia e turno.
 
 Cada reserva vale para as partes do dia que o turno escolhido cobre. A capacidade de
-uma parte é o número de tablets fora de manutenção; o que já foi reservado (ou já
-retirado por uma reserva) sai dessa conta. A reserva guarda só a quantidade: os
-tablets físicos são escolhidos na hora da retirada.
+um dia é o número de tablets etiquetados menos os que estarão em manutenção naquele dia
+(da saída até a devolução prevista); o que já foi reservado (ou já retirado por uma
+reserva) sai dessa conta. A reserva guarda só a quantidade: os tablets físicos são
+escolhidos na hora da retirada.
+
+Quando um tablet entra em manutenção, `reconcile_capacity` reduz só o que passou da
+capacidade nos dias afetados (a reserva mais recente primeiro) e avisa o professor. Se a
+manutenção termina antes do dia da reserva, a reserva não é tocada.
 """
 
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
@@ -22,7 +28,7 @@ from armario_tablets.exceptions import (
     ProfessorInactiveError,
     ProfessorNotFoundError,
 )
-from armario_tablets.models import Booking, BookingStatus, Professor
+from armario_tablets.models import Booking, BookingStatus, NotificationKind, Professor
 from armario_tablets.repositories.booking_repository import BookingRepository
 from armario_tablets.repositories.tablet_repository import TabletRepository
 from armario_tablets.schemas.booking_schema import (
@@ -35,6 +41,7 @@ from armario_tablets.schemas.booking_schema import (
     SlotOut,
 )
 from armario_tablets.services.cabinet_service import CabinetService
+from armario_tablets.services.notification_service import NotificationService
 from armario_tablets.utils.datetime_utils import LOCAL_TZ, utcnow
 from armario_tablets.utils.schedule_rules import (
     PART_BY_CODE,
@@ -44,8 +51,39 @@ from armario_tablets.utils.schedule_rules import (
     part_at,
     part_window,
     parts_of,
+    slot_label,
     slot_times,
 )
+
+
+@dataclass(frozen=True)
+class BookingAdjustment:
+    """Reserva reduzida (ou cancelada) porque tablets entraram em manutenção."""
+
+    booking_id: int
+    professor_name: str
+    day: date
+    before: int
+    after: int
+
+    @property
+    def cancelled(self) -> bool:
+        return self.after == 0
+
+
+def _out_on(starts_on: date | None, return_on: date | None, day: date, today: date) -> bool:
+    """O tablet em manutenção está fora no dia dado?
+
+    Sem datas (manutenção antiga) conta como fora sempre. Passada a devolução prevista, o
+    tablet segue fora até hoje enquanto o admin não confirmar a devolução.
+    """
+    if starts_on is not None and starts_on > day:
+        return False
+    return return_on is None or day <= return_on or day <= today
+
+
+def _fmt(day: date) -> str:
+    return day.strftime("%d/%m/%Y")
 
 
 class ScheduleService:
@@ -58,6 +96,7 @@ class ScheduleService:
         cabinet_code: str,
         max_days_ahead: int = 60,
         clock: Callable[[], datetime] = utcnow,
+        notifier: NotificationService | None = None,
     ) -> None:
         self._db = db
         self._bookings = bookings
@@ -66,6 +105,7 @@ class ScheduleService:
         self._cabinet_code = cabinet_code
         self._max_days = max_days_ahead
         self._clock = clock
+        self._notifier = notifier
 
     # ---------- consultas ----------
 
@@ -82,8 +122,20 @@ class ScheduleService:
             max_days_ahead=self._max_days,
         )
 
+    def _capacity_fn(self) -> Callable[[date], int]:
+        """Capacidade de cada dia: tablets etiquetados menos os que estarão em manutenção."""
+        total = self._tablets.count_tagged()
+        windows = self._tablets.maintenance_windows()
+        today = self.today()
+
+        def capacity(day: date) -> int:
+            out = sum(1 for starts, back in windows if _out_on(starts, back, day, today))
+            return max(total - out, 0)
+
+        return capacity
+
     def availability(self, day: date) -> DayAvailabilityOut:
-        capacity = self._tablets.count_schedulable()
+        capacity = self._capacity_fn()(day)
         reserved = self._reserved_by_part(self._bookings.list_on(day))
         free = {part: max(capacity - reserved[part], 0) for part in Part}
         return DayAvailabilityOut(
@@ -110,6 +162,7 @@ class ScheduleService:
             first, last, statuses=(BookingStatus.SCHEDULED, BookingStatus.FULFILLED)
         ):
             by_day[booking.booking_date].append(booking)
+        capacity = self._capacity_fn()
         days = []
         for offset in range((last - first).days + 1):
             day = first + timedelta(days=offset)
@@ -118,13 +171,14 @@ class ScheduleService:
             days.append(
                 CalendarDayOut(
                     date=day,
+                    capacity=capacity(day),
                     bookings=len(items),
                     reserved={part.value: reserved[part] for part in Part},
                 )
             )
         return CalendarOut(
             month=f"{year:04d}-{month:02d}",
-            capacity=self._tablets.count_schedulable(),
+            capacity=self._tablets.count_tagged(),
             days=days,
         )
 
@@ -180,7 +234,7 @@ class ScheduleService:
                     if created_by == "professor"
                     else "O professor já tem um agendamento que ocupa esse horário."
                 )
-            capacity = self._tablets.count_schedulable()
+            capacity = self._capacity_fn()(day)
             reserved = self._reserved_by_part(existing)
             free = min(capacity - reserved[part] for part in parts)
             if quantity > max(free, 0):
@@ -193,6 +247,7 @@ class ScheduleService:
                     booking_date=day,
                     slot=slot,
                     quantity=quantity,
+                    original_quantity=quantity,
                     purpose=purpose,
                     class_name=class_name,
                     status=BookingStatus.SCHEDULED,
@@ -217,6 +272,123 @@ class ScheduleService:
             booking.status = BookingStatus.CANCELLED
             booking.cancelled_at = utcnow()
             return BookingOut.from_model(booking)
+
+    # ---------- manutenção ----------
+
+    def reconcile_capacity(self) -> list[BookingAdjustment]:
+        """Reduz as reservas que passaram da capacidade (chamar dentro da transação).
+
+        Só as unidades em excesso são retiradas, da reserva mais recente para a mais
+        antiga. Reserva já retirada não é tocada. Cada professor afetado recebe um aviso
+        (o e-mail sai depois do commit, em `deliver_pending_emails`).
+        """
+        self._cabinets.get_by_code(self._cabinet_code, for_update=True)
+        capacity = self._capacity_fn()
+        now = self._clock()
+        today = self.today()
+        last_day = today + timedelta(days=self._max_days)
+        by_day: dict[date, list[Booking]] = defaultdict(list)
+        for booking in self._bookings.list_between(
+            today, last_day, statuses=(BookingStatus.SCHEDULED, BookingStatus.FULFILLED)
+        ):
+            by_day[booking.booking_date].append(booking)
+
+        started_as: dict[int, int] = {}
+        touched: dict[int, Booking] = {}
+        for day in sorted(by_day):
+            items = by_day[day]
+            cap = capacity(day)
+            parts = [
+                part
+                for part in Part
+                if day != today or part_window(day, part)[1] > now  # parte de hoje já acabou
+            ]
+            if not parts:
+                continue
+            while True:
+                live = [b for b in items if b.status != BookingStatus.CANCELLED]
+                reserved = self._reserved_by_part(live)
+                part = max(parts, key=lambda p: reserved[p])
+                over = reserved[part] - cap
+                if over <= 0:
+                    break
+                candidates = sorted(
+                    (
+                        b
+                        for b in live
+                        if b.status == BookingStatus.SCHEDULED and part in parts_of(b.slot)
+                    ),
+                    key=lambda b: (b.created_at, b.id),
+                    reverse=True,
+                )
+                if not candidates:
+                    break  # o excesso é de reservas já retiradas: nada a reduzir
+                booking = candidates[0]
+                started_as.setdefault(booking.id, booking.quantity)
+                cut = min(over, booking.quantity)
+                if cut == booking.quantity:
+                    # Cancelada por inteiro: a quantidade fica (o banco exige > 0); a
+                    # reserva cancelada não conta na capacidade.
+                    booking.status = BookingStatus.CANCELLED
+                    booking.cancelled_at = utcnow()
+                else:
+                    booking.quantity -= cut
+                touched[booking.id] = booking
+
+        adjustments = []
+        for booking_id, booking in touched.items():
+            adjustment = BookingAdjustment(
+                booking_id=booking_id,
+                professor_name=booking.professor.name,
+                day=booking.booking_date,
+                before=started_as[booking_id],
+                after=0 if booking.status == BookingStatus.CANCELLED else booking.quantity,
+            )
+            self._record_adjustment(booking, adjustment, today)
+            adjustments.append(adjustment)
+        return adjustments
+
+    def _record_adjustment(self, booking: Booking, change: BookingAdjustment, today: date) -> None:
+        when = (
+            f"{_fmt(booking.booking_date)} ({slot_label(booking.slot)}, {slot_times(booking.slot)})"
+        )
+        if change.cancelled:
+            note = f"Cancelada em {_fmt(today)}: tablets reservados entraram em manutenção."
+            title = f"Seu agendamento de {_fmt(booking.booking_date)} foi cancelado"
+            message = (
+                f"Seu agendamento de {change.before} tablet(s) para {when} foi cancelado "
+                "porque os tablets reservados entraram em manutenção. "
+                "Se ainda precisar, faça um novo agendamento."
+            )
+            kind = NotificationKind.BOOKING_CANCELLED
+        else:
+            cut = change.before - change.after
+            note = (
+                f"Reduzida de {change.before} para {change.after} em {_fmt(today)}: "
+                f"{cut} tablet(s) em manutenção."
+            )
+            title = f"Seu agendamento de {_fmt(booking.booking_date)} foi reduzido"
+            message = (
+                f"Seu agendamento para {when} foi reduzido de {change.before} para "
+                f"{change.after} tablet(s) porque {cut} tablet(s) entraram em manutenção. "
+                "Se precisar de mais, faça um novo agendamento."
+            )
+            kind = NotificationKind.BOOKING_REDUCED
+        booking.adjustment_note = note
+        if self._notifier is not None:
+            self._notifier.add(
+                booking.professor, kind=kind, title=title, message=message, booking_id=booking.id
+            )
+
+    def discard_pending_emails(self) -> None:
+        """Chamar quando a transação foi desfeita: os avisos não existem mais."""
+        if self._notifier is not None:
+            self._notifier.discard_pending()
+
+    def deliver_pending_emails(self) -> None:
+        """Chamar depois do commit da mudança que gerou avisos."""
+        if self._notifier is not None:
+            self._notifier.deliver_pending()
 
     # ---------- ligação com a retirada ----------
 

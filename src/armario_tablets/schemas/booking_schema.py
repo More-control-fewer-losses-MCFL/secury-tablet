@@ -38,6 +38,8 @@ class BookingOut(BaseModel):
     slot_label: str
     times: str
     quantity: int
+    original_quantity: int
+    adjustment_note: str | None
     purpose: str
     class_name: str
     status: str
@@ -56,6 +58,8 @@ class BookingOut(BaseModel):
             slot_label=slot_label(booking.slot),
             times=slot_times(booking.slot),
             quantity=booking.quantity,
+            original_quantity=booking.original_quantity,
+            adjustment_note=booking.adjustment_note,
             purpose=booking.purpose,
             class_name=booking.class_name,
             status=booking.status,
@@ -94,6 +98,7 @@ class DayAvailabilityOut(BaseModel):
 
 class CalendarDayOut(BaseModel):
     date: date
+    capacity: int  # tablets que podem ser reservados no dia (descontada a manutenção)
     bookings: int  # reservas que ainda contam (agendadas + já retiradas)
     reserved: dict[str, int]  # tablets reservados por parte do dia
 

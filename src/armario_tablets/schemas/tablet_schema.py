@@ -29,6 +29,13 @@ class TabletOut(BaseModel):
         )
 
 
+class TabletMaintenanceOut(TabletOut):
+    """Resposta de salvar a manutenção: inclui o que mudou nos agendamentos."""
+
+    adjusted_bookings: int = 0  # reservas reduzidas ou canceladas por causa da manutenção
+    cancelled_bookings: int = 0  # destas, as canceladas por inteiro
+
+
 class AvailabilityOut(BaseModel):
     available: int
     total: int

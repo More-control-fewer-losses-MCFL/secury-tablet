@@ -16,45 +16,10 @@ from armario_tablets.exceptions import (
     BookingUnavailableError,
     InsufficientAvailabilityError,
 )
-from armario_tablets.models import BookingStatus, Professor, Tablet, TabletStatus
-from armario_tablets.services.factory import build_services
+from armario_tablets.models import BookingStatus, Tablet, TabletStatus
 from armario_tablets.utils.schedule_rules import Part, part_at, parts_of, slot_times
 from tests.factories import ACTIVE_BADGE, CABINET_CODE, OTHER_ACTIVE_BADGE, all_tags, tag_for
-
-# Segunda-feira, 10:00 em Brasília (UTC-3) = parte 1 do turno 1.
-NOW = datetime(2026, 12, 7, 13, 0, tzinfo=UTC)
-TODAY = date(2026, 12, 7)
-TOMORROW = date(2026, 12, 8)
-
-
-@pytest.fixture
-def clock_state():
-    return {"now": NOW}
-
-
-@pytest.fixture
-def svc(db, hardware, settings, services, clock_state):
-    """Serviços com relógio controlado (o banco já foi preenchido pela fixture `services`)."""
-    return build_services(
-        db, hardware, settings, poll_interval_seconds=0.01, clock=lambda: clock_state["now"]
-    )
-
-
-def professor_id(db, registration):
-    return db.query(Professor).filter_by(registration=registration).one().id
-
-
-def book(svc, db, *, who="T-1", day=TOMORROW, slot="T1", quantity=2, created_by="professor"):
-    return svc.schedule.create(
-        professor_id=professor_id(db, who),
-        day=day,
-        slot=slot,
-        quantity=quantity,
-        purpose="Aula de pesquisa",
-        class_name="9A",
-        created_by=created_by,
-    )
-
+from tests.schedule_helpers import TODAY, TOMORROW, book, professor_id
 
 # ---------- regras de horário ----------
 

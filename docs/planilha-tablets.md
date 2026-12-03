@@ -48,6 +48,7 @@ sistema e o próximo envio sobrescreve.
 | `RFID_SHEETS_SPREADSHEET_ID` | ID da planilha (a mesma das leituras RFID) |
 | `TABLETS_SHEETS_TAB` | Nome da aba (padrão `Tablets`) |
 | `TABLETS_SHEETS_WEBAPP_URL` | URL `.../exec` do app da Web do Apps Script. **Segredo.** Vazia = sem envio |
+| `NOTIFY_EMAIL_TOKEN` | Senha dos e-mails de aviso (igual à propriedade `EMAIL_TOKEN` do script). **Segredo.** Vazia = sem e-mail |
 | `MANUAL_CONFIRMATION_ENABLED` | Liga a confirmação manual de demonstração |
 
 A planilha precisa estar compartilhada por link (leitura) para a importação, igual
@@ -84,3 +85,5 @@ entra em manutenção depois da devolução.
 - `POST /tablets/{id}/maintenance/end` (admin).
 - Migração `0007` cria `maintenance_reason`, `maintenance_starts_on` e
   `maintenance_return_on` em `tablets`.
+- Se já houver reservas nos dias em que o tablet ficará fora, só as unidades que passarem da
+  capacidade são cortadas e o professor é avisado (veja `docs/agendamento.md`).

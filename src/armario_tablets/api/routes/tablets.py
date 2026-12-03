@@ -2,7 +2,12 @@ from fastapi import APIRouter, Depends
 
 from armario_tablets.api.deps import get_services
 from armario_tablets.api.operational_auth import Principal, require_admin, require_principal
-from armario_tablets.schemas.tablet_schema import AvailabilityOut, MaintenanceIn, TabletOut
+from armario_tablets.schemas.tablet_schema import (
+    AvailabilityOut,
+    MaintenanceIn,
+    TabletMaintenanceOut,
+    TabletOut,
+)
 from armario_tablets.services.factory import Services
 
 router = APIRouter(prefix="/tablets", tags=["tablets"], dependencies=[Depends(require_principal)])
@@ -24,11 +29,13 @@ def list_tablets(status: str | None = None, services: Services = Depends(get_ser
 
 
 @router.post(
-    "/{tablet_id}/maintenance", response_model=TabletOut, dependencies=[Depends(require_admin)]
+    "/{tablet_id}/maintenance",
+    response_model=TabletMaintenanceOut,
+    dependencies=[Depends(require_admin)],
 )
 def start_maintenance(
     tablet_id: int, body: MaintenanceIn, services: Services = Depends(get_services)
-) -> TabletOut:
+) -> TabletMaintenanceOut:
     """Admin: tira o tablet de circulação (motivo, data de saída e devolução prevista)."""
     return services.tablet_maintenance.start(
         tablet_id, body.reason, starts_on=body.starts_on, return_on=body.return_on

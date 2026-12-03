@@ -117,6 +117,10 @@ class TabletStateError(AppError):
     """A operação não é permitida no estado atual do tablet."""
 
 
+class NotificationNotFoundError(AppError):
+    """Aviso não encontrado (ou de outro professor)."""
+
+
 class BookingNotFoundError(AppError):
     """Agendamento não encontrado."""
 

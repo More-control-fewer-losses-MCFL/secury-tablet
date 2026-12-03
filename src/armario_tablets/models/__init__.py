@@ -10,6 +10,7 @@ from armario_tablets.models.checkout_session import (
     SessionStatus,
 )
 from armario_tablets.models.event import Event
+from armario_tablets.models.notification import Notification, NotificationKind
 from armario_tablets.models.professor import Professor
 from armario_tablets.models.professor_credential import ProfessorCredential
 from armario_tablets.models.rfid_reading import RfidReading
@@ -28,6 +29,8 @@ __all__ = [
     "Event",
     "ItemStatus",
     "LockState",
+    "Notification",
+    "NotificationKind",
     "Professor",
     "ProfessorCredential",
     "RfidReading",

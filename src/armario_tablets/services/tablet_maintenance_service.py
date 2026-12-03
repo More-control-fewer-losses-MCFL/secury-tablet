@@ -21,7 +21,8 @@ from armario_tablets.exceptions import (
 )
 from armario_tablets.models import Tablet, TabletStatus
 from armario_tablets.repositories.tablet_repository import TabletRepository
-from armario_tablets.schemas.tablet_schema import TabletOut
+from armario_tablets.schemas.tablet_schema import TabletMaintenanceOut, TabletOut
+from armario_tablets.services.schedule_service import ScheduleService
 from armario_tablets.utils.datetime_utils import LOCAL_TZ, utcnow
 
 MAX_DAYS_AHEAD = 365
@@ -36,27 +37,51 @@ class TabletMaintenanceService:
         tablets: TabletRepository,
         on_change: Callable[[], None] | None = None,
         clock: Callable[[], datetime] = utcnow,
+        schedule: ScheduleService | None = None,
     ) -> None:
         self._db = db
         self._tablets = tablets
         self._on_change = on_change
         self._clock = clock
+        self._schedule = schedule
 
-    def start(self, tablet_id: int, reason: str, *, starts_on: date, return_on: date) -> TabletOut:
-        """Põe o tablet em manutenção (ou atualiza motivo e datas se já estiver)."""
+    def start(
+        self, tablet_id: int, reason: str, *, starts_on: date, return_on: date
+    ) -> TabletMaintenanceOut:
+        """Põe o tablet em manutenção (ou atualiza motivo e datas se já estiver).
+
+        Os dias da manutenção ficam com um tablet a menos: reservas que passam da nova
+        capacidade são reduzidas só nas unidades em excesso e o professor é avisado.
+        """
         self._check_dates(starts_on, return_on)
-        with unit_of_work(self._db):
-            tablet = self._get(tablet_id)
-            if tablet.status == TabletStatus.CHECKED_OUT:
-                raise TabletStateError(
-                    f"{tablet.asset_code} está retirado; entra em manutenção só após a devolução."
+        adjustments = []
+        try:
+            with unit_of_work(self._db):
+                tablet = self._get(tablet_id)
+                if tablet.status == TabletStatus.CHECKED_OUT:
+                    raise TabletStateError(
+                        f"{tablet.asset_code} está retirado; entra em manutenção só após a "
+                        "devolução."
+                    )
+                tablet.status = TabletStatus.MAINTENANCE
+                tablet.maintenance_reason = reason
+                tablet.maintenance_starts_on = starts_on
+                tablet.maintenance_return_on = return_on
+                self._db.flush()
+                if self._schedule is not None:
+                    adjustments = self._schedule.reconcile_capacity()
+                result = TabletMaintenanceOut(
+                    **TabletOut.from_model(tablet).model_dump(),
+                    adjusted_bookings=len(adjustments),
+                    cancelled_bookings=sum(1 for a in adjustments if a.cancelled),
                 )
-            tablet.status = TabletStatus.MAINTENANCE
-            tablet.maintenance_reason = reason
-            tablet.maintenance_starts_on = starts_on
-            tablet.maintenance_return_on = return_on
-            result = TabletOut.from_model(tablet)
+        except Exception:
+            if self._schedule is not None:
+                self._schedule.discard_pending_emails()
+            raise
         self._notify()
+        if self._schedule is not None:
+            self._schedule.deliver_pending_emails()
         return result
 
     def finish(self, tablet_id: int) -> TabletOut:

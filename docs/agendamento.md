@@ -21,8 +21,8 @@ Os horários ficam em `utils/schedule_rules.py`.
 
 ## Regras
 
-- Capacidade de cada parte = tablets fora de manutenção e com etiqueta RFID. O que já foi
-  reservado (ou já retirado por uma reserva) sai dessa conta.
+- Capacidade de cada parte = tablets com etiqueta RFID que não estão em manutenção **naquele
+  dia**. O que já foi reservado (ou já retirado por uma reserva) sai dessa conta.
 - Não dá para pedir mais do que há livre em **todas** as partes que a opção cobre.
 - Um professor não pode ter duas reservas que se sobreponham no mesmo dia.
 - Datas: de hoje até `SCHEDULE_MAX_DAYS_AHEAD` dias à frente (padrão 60). Hoje só vale para
@@ -38,13 +38,42 @@ Os horários ficam em `utils/schedule_rules.py`.
   retirada a reserva passa para `FULFILLED`.
 - `GET /tablets/available` devolve `reserved_now` (tablets reservados por outros agora).
 
-## Limitação conhecida
+## Manutenção depois da reserva
 
-Pôr um tablet em manutenção **depois** de a reserva existir não bloqueia nem cancela a
-reserva: a capacidade cai e a parte pode ficar acima do que há. O admin vê isso no
-calendário e ajusta as reservas.
+Quando um tablet entra em manutenção, o sistema recalcula a capacidade **de cada dia** em que
+ele ficará fora (da saída até a devolução prevista; se a devolução prevista já passou e o admin
+ainda não confirmou, o tablet continua fora **só hoje**). Só então corrige as reservas:
+
+- Corta **apenas o que passou da capacidade**, em cada parte do dia. Reserva que ainda cabe
+  não é tocada.
+- Começa pela reserva **mais recente** e vai subindo; uma reserva que chega a zero é cancelada
+  por inteiro. Reserva já retirada nunca é alterada.
+- Se a manutenção termina **antes** do dia da reserva, nada muda.
+- A reserva guarda a quantidade original (`original_quantity`) e o motivo (`adjustment_note`).
+- O professor recebe um **aviso no site** (`GET /notifications`) e, se tiver e-mail cadastrado,
+  um **e-mail**. A resposta de `POST /tablets/{id}/maintenance` traz `adjusted_bookings` e
+  `cancelled_bookings`.
+- O e-mail é enviado em segundo plano; se falhar, a manutenção e o aviso no site continuam
+  valendo (`email_status`: `NO_EMAIL`, `DISABLED`, `QUEUED`, `SENT`, `FAILED`).
+- Excluir um professor cancela as reservas dele que ainda não foram retiradas e apaga os avisos.
+
+Limitação: encerrar a manutenção antes do previsto ou encurtar as datas **não devolve** as
+unidades cortadas. O professor faz uma nova reserva.
+
+## Avisos e e-mail
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /notifications?unread_only=` | professor | Lista os avisos e quantos faltam ler |
+| `POST /notifications/{id}/read` | professor | Marca um aviso como lido (404 se for de outro) |
+| `POST /notifications/read-all` | professor | Marca todos como lidos |
+
+O e-mail sai pelo mesmo app da Web do Apps Script da planilha (`MailApp`). O servidor manda
+`{"token", "email": {"to", "subject", "body"}}`; o script confere o token com a propriedade
+`EMAIL_TOKEN`. No Railway configure `NOTIFY_EMAIL_TOKEN` com o mesmo valor. Sem a variável,
+nenhum e-mail sai. O e-mail de contato do professor é só para avisos, nunca para entrar no site.
 
 ## Banco
 
-Migração `0009`: tabela `bookings` e coluna `checkout_sessions.booking_id`
+Migração `0009`: tabelas `bookings` e `notifications` e coluna `checkout_sessions.booking_id`
 (`ON DELETE SET NULL`).

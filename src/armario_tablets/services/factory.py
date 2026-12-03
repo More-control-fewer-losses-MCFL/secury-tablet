@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from armario_tablets.config import Settings
+from armario_tablets.integrations.google_mailer import AppsScriptMailer
 from armario_tablets.integrations.google_tablet_sheet import TabletSheetPublisher, snapshot_of
 from armario_tablets.integrations.simulated_hardware import Hardware
 from armario_tablets.repositories.booking_repository import BookingRepository
@@ -14,6 +15,7 @@ from armario_tablets.repositories.cabinet_repository import CabinetRepository
 from armario_tablets.repositories.checkout_repository import CheckoutRepository
 from armario_tablets.repositories.event_repository import EventRepository
 from armario_tablets.repositories.monitoring_repository import MonitoringRepository
+from armario_tablets.repositories.notification_repository import NotificationRepository
 from armario_tablets.repositories.professor_repository import ProfessorRepository
 from armario_tablets.repositories.tablet_repository import TabletRepository
 from armario_tablets.services.availability_service import AvailabilityService
@@ -24,6 +26,10 @@ from armario_tablets.services.event_service import HardwareEventService
 from armario_tablets.services.history_service import HistoryService
 from armario_tablets.services.inventory_service import InventoryService
 from armario_tablets.services.monitoring_service import MonitoringService
+from armario_tablets.services.notification_service import (
+    NotificationService,
+    record_email_result,
+)
 from armario_tablets.services.professor_auth_service import ProfessorAuthService
 from armario_tablets.services.professor_sync_service import ProfessorSyncService
 from armario_tablets.services.return_service import ReturnService
@@ -50,6 +56,7 @@ class Services:
     tablet_publisher: TabletSheetPublisher
     tablet_maintenance: TabletMaintenanceService
     schedule: ScheduleService
+    notifications: NotificationService
     monitoring: MonitoringService
 
 
@@ -61,6 +68,8 @@ def build_services(
     poll_interval_seconds: float = 0.1,
     tablet_publisher: TabletSheetPublisher | None = None,
     clock: Callable[[], datetime] | None = None,
+    mailer: AppsScriptMailer | None = None,
+    email_result_recorder: Callable[[int, bool], None] | None = None,
 ) -> Services:
     professors = ProfessorRepository(db)
     tablets = TabletRepository(db)
@@ -84,6 +93,13 @@ def build_services(
 
     on_change = publish_status if publisher.enabled else None
     schedule_kwargs = {"clock": clock} if clock is not None else {}
+    mailer = mailer or AppsScriptMailer.from_settings(settings)
+    notifications = NotificationService(
+        db,
+        NotificationRepository(db),
+        mailer,
+        email_result_recorder or (record_email_result if mailer.enabled else None),
+    )
     schedule = ScheduleService(
         db,
         BookingRepository(db),
@@ -91,6 +107,7 @@ def build_services(
         cabinets,
         settings.cabinet_code,
         settings.schedule_max_days_ahead,
+        notifier=notifications,
         **schedule_kwargs,
     )
     checkout = CheckoutService(
@@ -114,8 +131,11 @@ def build_services(
         professor_sync=ProfessorSyncService(db, professors),
         tablet_sync=TabletSyncService(db, tablets),
         tablet_publisher=publisher,
-        tablet_maintenance=TabletMaintenanceService(db, tablets, on_change),
+        tablet_maintenance=TabletMaintenanceService(
+            db, tablets, on_change, schedule=schedule, **schedule_kwargs
+        ),
         schedule=schedule,
+        notifications=notifications,
         availability=AvailabilityService(tablets),
         checkout=checkout,
         returns=returns,
