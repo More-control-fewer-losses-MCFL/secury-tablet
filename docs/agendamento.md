@@ -72,6 +72,14 @@ O e-mail sai pelo mesmo app da Web do Apps Script da planilha (`MailApp`). O ser
 `{"token", "email": {"to", "subject", "body"}}`; o script confere o token com a propriedade
 `EMAIL_TOKEN`. No Railway configure `NOTIFY_EMAIL_TOKEN` com o mesmo valor. Sem a variável,
 nenhum e-mail sai. O e-mail de contato do professor é só para avisos, nunca para entrar no site.
+O endereço do professor **não** vai para a planilha: só segue para o Apps Script na hora de
+mandar o e-mail.
+
+## Planilha
+
+Cada reserva (criada, cancelada, reduzida, retirada) aparece na aba `Agenda` da planilha e
+os contadores **Reservados agora** e **Livres agora** do `Resumo` usam essa aba. Detalhes e
+fórmulas em [planilha-tablets.md](planilha-tablets.md).
 
 ## Banco
 

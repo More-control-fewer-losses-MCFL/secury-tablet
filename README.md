@@ -1,11 +1,21 @@
-﻿# Armário Inteligente de Tablets
+# Armário Inteligente de Tablets
 
-Sistema para controlar a **retirada e a devolução de tablets** de um armário por professores identificados com **crachá RFID**.
+Sistema para controlar a **retirada e a devolução de tablets** de um armário por professores identificados com **crachá RFID** (ou usuário e senha), com **agendamento por dia e turno**.
 
-- Interface web local: **Streamlit**
-- API local: **FastAPI** (recebe eventos do controlador/leitor)
-- Banco: **MySQL 8.4** (Docker) · ORM: **SQLAlchemy 2** · Migrações: **Alembic**
-- Tudo em **Python**. Começa em **modo simulado**: não precisa de leitor nem de fechadura.
+- Interface web: **Flutter Web** (professores, administração e terminal do armário)
+- API: **FastAPI** (também recebe os eventos do controlador/leitor)
+- Banco: **MySQL 8.4** · ORM: **SQLAlchemy 2** · Migrações: **Alembic**
+- Planilha Google espelhada (Tablets, Agenda, Usuários e Resumo) e e-mail de aviso, por **Apps Script**
+- Publicado no **Railway** (web, API e MySQL). Começa em **modo simulado**: não precisa de leitor nem de fechadura.
+
+## O que o sistema faz
+
+- **Retirada e devolução** com confirmação por leitura do inventário RFID.
+- **Agendamento** de tablets por dia e turno, com calendário; a retirada só usa o que sobra depois das reservas do período em andamento. Veja [agendamento](docs/agendamento.md).
+- **Manutenção** de tablets pelo painel do administrador (motivo, saída e devolução prevista); reservas afetadas geram aviso.
+- **Avisos** no site e por e-mail ao professor quando uma reserva é reduzida ou cancelada.
+- **Planilha**: espelho de tablets, agenda e usuários, com contadores de "reservados agora" e "livres agora". Veja [planilha dos tablets](docs/planilha-tablets.md).
+- **Cadastro de professores** pelo painel, importação por CSV, e-mail de contato obrigatório e exclusão (o histórico fica como "Usuário removido").
 
 > Para executar e acessar o cliente web Flutter, configurar o login
 > administrativo ou entrar por RFID, consulte o [guia detalhado do Flutter Web](frontend_flutter/README.md).
@@ -20,6 +30,14 @@ API, migrações e MySQL. Use `-Demo` apenas para criar dados falsos.
 Veja [guia Docker](docs/docker.md) e [homologação em sala](docs/hardware-sala.md).
 Professores podem entrar com usuário/senha individual ou RFID em terminal autorizado.
 A administração cria/redefine credenciais; veja [o guia de acesso](docs/professor-password-login.md).
+
+## Produção (Railway)
+
+O Railway publica a branch `main` automaticamente. Antes de cada publicação ele roda
+`alembic upgrade head`; se a migração falhar, a versão que está no ar continua. Variáveis e
+cuidados em [docs/docker.md](docs/docker.md). O e-mail de aviso exige `NOTIFY_EMAIL_TOKEN` no
+serviço da API (mesmo valor do `EMAIL_TOKEN` do Apps Script); sem ele a operação segue normal,
+só não envia e-mail.
 
 ## O que você precisa ter instalado (Windows)
 
@@ -79,16 +97,16 @@ uvicorn armario_tablets.api.main:app --host 127.0.0.1 --port 8000
 
 Abra <http://127.0.0.1:8000/docs> para testar os endpoints.
 
-### 6. Iniciar a interface (outro terminal)
+### 6. (Opcional) Interface de apoio em Streamlit (outro terminal)
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 streamlit run app/streamlit_app.py
 ```
 
-Abra <http://localhost:8501>.
+Abra <http://localhost:8501>. É uma interface simples de apoio ao desenvolvimento; o uso normal é pelo Flutter Web (veja a seção de Docker acima).
 
-### Como usar a demonstração
+### Como usar a demonstração (Streamlit)
 
 1. **Solicitar Tablets**: digite `DE000001`, quantidade e finalidade → "Validar e destravar".
 2. Na área de simulação, escolha **quais tablets saíram de fato** e clique em "Fechar porta e ler inventário". Só então os tablets viram "emprestados".
@@ -150,22 +168,26 @@ pytest tests/integration -q
 ## Estrutura
 
 ```
-app/                páginas Streamlit (finas)
+app/                interface de apoio em Streamlit (opcional)
+frontend_flutter/   cliente web Flutter (interface principal)
 src/armario_tablets/
   api/              endpoints FastAPI
   models/           tabelas (SQLAlchemy)
   schemas/          contratos de entrada/saída (Pydantic)
   repositories/     consultas e gravações
   services/         regras de negócio
-  views/            telas (chamam services)
+  views/            telas do Streamlit (chamam services)
   integrations/     leitores/fechadura (interfaces + simulados)
   utils/            funções auxiliares
 migrations/         migrações Alembic
-scripts/            seed de demonstração e backup
+scripts/            início local, seed de demonstração e backup
 tests/              unit/ e integration/
-docs/               escopo, arquitetura, banco, API, testes
+docs/               escopo, arquitetura, banco, API, testes e guias
+docs/apps-script/   script da planilha Google (Codigo.gs)
 ```
 
 ## Documentação
 
 [Escopo](docs/escopo_projeto.md) · [Arquitetura](docs/arquitetura.md) · [Banco de dados](docs/banco_de_dados.md) · [API](docs/api.md) · [Testes](docs/testes.md)
+
+Guias: [Docker e Railway](docs/docker.md) · [Agendamento](docs/agendamento.md) · [Planilha dos tablets](docs/planilha-tablets.md) · [Professores: e-mail e exclusão](docs/professores-email-exclusao.md) · [Login por senha](docs/professor-password-login.md) · [Leituras RFID](docs/leituras-rfid.md) · [Autorização operacional](docs/operational-authorization.md) · [Homologação em sala](docs/hardware-sala.md)

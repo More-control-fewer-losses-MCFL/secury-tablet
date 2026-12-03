@@ -1,7 +1,13 @@
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from armario_tablets.models import CheckoutItem, CheckoutSession, ItemStatus, Professor
+from armario_tablets.models import (
+    CheckoutItem,
+    CheckoutSession,
+    ItemStatus,
+    Professor,
+    ProfessorCredential,
+)
 from armario_tablets.models.checkout_session import IN_FLIGHT_STATUSES
 
 
@@ -24,6 +30,19 @@ class ProfessorRepository:
                 select(Professor).where(Professor.deleted_at.is_(None)).order_by(Professor.name)
             )
         )
+
+    def list_with_usernames(self) -> list[tuple[Professor, str | None]]:
+        """Professores ativos no cadastro (não excluídos) e o usuário de login, se houver.
+
+        Devolve só o nome de usuário: a senha e o hash nunca saem do repositório de login.
+        """
+        query = (
+            select(Professor, ProfessorCredential.username)
+            .outerjoin(ProfessorCredential, ProfessorCredential.professor_id == Professor.id)
+            .where(Professor.deleted_at.is_(None))
+            .order_by(Professor.name, Professor.id)
+        )
+        return [(professor, username) for professor, username in self._db.execute(query)]
 
     def add(self, professor: Professor) -> Professor:
         self._db.add(professor)

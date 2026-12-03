@@ -12,6 +12,7 @@ import threading
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -38,6 +39,8 @@ STATUS_LABELS = {
 ACCEPTED_HEADERS = (("patrimonio", "etiqueta rfid"), ("asset_code", "rfid_tag_uid"))
 WEBAPP_PREFIX = "https://script.google.com/macros/s/"
 BATCH_SIZE = 200  # o doPost do Apps Script aceita até 200 tablets por envio
+AGENDA_MAX_ROWS = 1000  # linhas da aba Agenda (as mais recentes); o resto fica só no MySQL
+USERS_MAX_ROWS = 500
 
 
 def _fold(text: str) -> str:
@@ -100,13 +103,74 @@ class TabletSnapshot:
     status: str
     rfid_tag_uid: str | None
     maintenance_reason: str | None = None
+    maintenance_starts_on: date | None = None
+    maintenance_return_on: date | None = None
+
+
+@dataclass(frozen=True)
+class AgendaRow:
+    """Uma linha da aba Agenda: uma reserva ou uma retirada sem reserva.
+
+    `day` e as datas/horas (ISO 8601 com fuso) seguem para o Apps Script, que grava como
+    data de verdade. `windows` são as partes do dia reservadas (início, fim): as fórmulas
+    do Resumo usam essas colunas para contar "Reservados agora".
+    """
+
+    day: date
+    when: str
+    professor: str
+    registration: str
+    class_name: str
+    purpose: str
+    quantity: int
+    status: str
+    withdrawn_at: str = ""
+    returned_at: str = ""
+    note: str = ""
+    windows: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class UserRow:
+    """Uma linha da aba Usuários. Sem senha, sem hash, sem crachá e sem e-mail."""
+
+    name: str
+    registration: str
+    username: str
+    status: str
+    created_on: str
+
+
+@dataclass(frozen=True)
+class SheetSnapshot:
+    """Retrato do que vai para a planilha. `agenda`/`users` None = não enviar essa aba."""
+
+    tablets: tuple[TabletSnapshot, ...] = ()
+    agenda: tuple[AgendaRow, ...] | None = None
+    users: tuple[UserRow, ...] | None = None
+
+    def is_empty(self) -> bool:
+        return not self.tablets and self.agenda is None and self.users is None
 
 
 def snapshot_of(tablets: Iterable[Tablet]) -> list[TabletSnapshot]:
     return [
-        TabletSnapshot(t.asset_code, str(t.status), t.rfid_tag_uid, t.maintenance_reason)
+        TabletSnapshot(
+            t.asset_code,
+            str(t.status),
+            t.rfid_tag_uid,
+            t.maintenance_reason,
+            t.maintenance_starts_on,
+            t.maintenance_return_on,
+        )
         for t in tablets
     ]
+
+
+def _as_sheet_snapshot(snapshot: "Sequence[TabletSnapshot] | SheetSnapshot") -> SheetSnapshot:
+    if isinstance(snapshot, SheetSnapshot):
+        return snapshot
+    return SheetSnapshot(tablets=tuple(snapshot))
 
 
 # Só um envio por vez; se chegar um envio mais novo, o mais antigo nem sai (cada envio
@@ -139,9 +203,10 @@ class TabletSheetPublisher:
     def enabled(self) -> bool:
         return self._url is not None
 
-    def publish_in_background(self, snapshot: Sequence[TabletSnapshot]) -> None:
+    def publish_in_background(self, snapshot: Sequence[TabletSnapshot] | SheetSnapshot) -> None:
         """Melhor esforço: nunca levanta erro e nunca atrasa a retirada."""
-        if not self.enabled or not snapshot:
+        snapshot = _as_sheet_snapshot(snapshot)
+        if not self.enabled or snapshot.is_empty():
             return
         with _ticket_lock:
             _latest_ticket[0] += 1
@@ -151,7 +216,7 @@ class TabletSheetPublisher:
         else:
             self._run(snapshot, ticket)
 
-    def _run(self, snapshot: Sequence[TabletSnapshot], ticket: int) -> None:
+    def _run(self, snapshot: SheetSnapshot, ticket: int) -> None:
         with _send_lock:
             if ticket != _latest_ticket[0]:
                 return
@@ -160,20 +225,27 @@ class TabletSheetPublisher:
             except (TabletSheetUnavailableError, TabletSheetUnconfiguredError):
                 logger.warning("Planilha dos tablets não foi atualizada.")
 
-    def publish(self, snapshot: Sequence[TabletSnapshot]) -> int:
-        """Envia o status de todos os tablets. Levanta erro se a planilha não confirmar."""
+    def publish(self, snapshot: Sequence[TabletSnapshot] | SheetSnapshot) -> int:
+        """Envia o retrato à planilha. Levanta erro se ela não confirmar.
+
+        Devolve quantos tablets foram enviados. A ordem é: tablets, depois Agenda, depois
+        Usuários; se um envio falhar, os seguintes não saem (o próximo envio refaz tudo).
+        """
         if self._url is None:
             raise TabletSheetUnconfiguredError(
                 "Atualização da planilha não configurada (TABLETS_SHEETS_WEBAPP_URL)."
             )
+        snapshot = _as_sheet_snapshot(snapshot)
         rows = [
             {
                 "asset_code": item.asset_code,
                 "status": STATUS_LABELS.get(item.status, STATUS_LABELS[TabletStatus.AVAILABLE]),
                 "rfid_tag_uid": item.rfid_tag_uid or "",
                 "maintenance_reason": item.maintenance_reason or "",
+                "maintenance_starts_on": _iso(item.maintenance_starts_on),
+                "maintenance_return_on": _iso(item.maintenance_return_on),
             }
-            for item in snapshot
+            for item in snapshot.tablets
         ]
         try:
             with httpx.Client(
@@ -181,6 +253,12 @@ class TabletSheetPublisher:
             ) as client:
                 for start in range(0, len(rows), BATCH_SIZE):
                     self._post(client, rows[start : start + BATCH_SIZE])
+                if snapshot.agenda is not None:
+                    agenda = snapshot.agenda[-AGENDA_MAX_ROWS:]
+                    post_to_webapp(client, self._url, {"agenda": [_agenda_json(r) for r in agenda]})
+                if snapshot.users is not None:
+                    users = snapshot.users[:USERS_MAX_ROWS]
+                    post_to_webapp(client, self._url, {"usuarios": [_user_json(u) for u in users]})
         except (httpx.HTTPError, OSError, ValueError):
             # Sem detalhes: a mensagem original pode conter a URL secreta.
             raise TabletSheetUnavailableError(
@@ -190,6 +268,37 @@ class TabletSheetPublisher:
 
     def _post(self, client: httpx.Client, rows: list[dict]) -> None:
         post_to_webapp(client, self._url, {"tablets": rows})
+
+
+def _iso(value: date | None) -> str:
+    return value.isoformat() if value else ""
+
+
+def _agenda_json(row: AgendaRow) -> dict:
+    return {
+        "date": row.day.isoformat(),
+        "when": row.when,
+        "professor": row.professor,
+        "registration": row.registration,
+        "class_name": row.class_name,
+        "purpose": row.purpose,
+        "quantity": row.quantity,
+        "status": row.status,
+        "withdrawn_at": row.withdrawn_at,
+        "returned_at": row.returned_at,
+        "note": row.note,
+        "windows": [list(window) for window in row.windows],
+    }
+
+
+def _user_json(user: UserRow) -> dict:
+    return {
+        "name": user.name,
+        "registration": user.registration,
+        "username": user.username,
+        "status": user.status,
+        "created_on": user.created_on,
+    }
 
 
 def post_to_webapp(client: httpx.Client, url: str, payload: dict) -> None:
