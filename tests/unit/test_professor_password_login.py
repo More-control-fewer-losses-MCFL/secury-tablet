@@ -180,7 +180,7 @@ def test_password_checkout_uses_owner_from_session_without_uid(login_client, db)
     response = login_client.post(
         "/checkout-requests",
         headers=teacher,
-        json={"quantity": 1, "purpose": "Atividade individual"},
+        json={"quantity": 1, "purpose": "Atividade individual", "class_name": "Turma A"},
     )
     assert response.status_code == 201
     session = db.get(CheckoutSession, response.json()["session_id"])
@@ -193,7 +193,12 @@ def test_password_session_rejects_other_badge_before_effects(login_client, db):
     response = login_client.post(
         "/checkout-requests",
         headers=teacher,
-        json={"badge_uid": OTHER_ACTIVE_BADGE, "quantity": 1, "purpose": "Atividade"},
+        json={
+            "badge_uid": OTHER_ACTIVE_BADGE,
+            "quantity": 1,
+            "purpose": "Atividade",
+            "class_name": "Turma A",
+        },
     )
     assert response.status_code == 403
     assert db.scalar(select(CheckoutSession)) is None
@@ -203,7 +208,7 @@ def test_admin_still_needs_target_badge(login_client):
     response = login_client.post(
         "/checkout-requests",
         headers=admin(login_client),
-        json={"quantity": 1, "purpose": "Atividade"},
+        json={"quantity": 1, "purpose": "Atividade", "class_name": "Turma A"},
     )
     assert response.status_code == 422
 

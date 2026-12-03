@@ -35,7 +35,12 @@ def client(services, db, hardware, settings):
 def checkout(client, quantity=2, badge=ACTIVE_BADGE):
     return client.post(
         "/checkout-requests",
-        json={"badge_uid": badge, "quantity": quantity, "purpose": "Aula de campo"},
+        json={
+            "badge_uid": badge,
+            "quantity": quantity,
+            "purpose": "Aula de campo",
+            "class_name": "Turma A",
+        },
     )
 
 
@@ -252,3 +257,10 @@ def test_unknown_cabinet_in_event_is_404(client):
         },
     )
     assert response.status_code == 404
+
+
+def test_checkout_requires_class_name(client):
+    base = {"badge_uid": "AA000001", "quantity": 1, "purpose": "Aula de campo"}
+    assert client.post("/checkout-requests", json=base).status_code == 422
+    blank = {**base, "class_name": "   "}
+    assert client.post("/checkout-requests", json=blank).status_code == 422

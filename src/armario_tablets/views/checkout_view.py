@@ -88,7 +88,7 @@ def _render_request_form(settings) -> None:
             placeholder="Ex: Aula de programação",
         )
         class_name = st.text_input(
-            "Turma / disciplina (opcional)",
+            "Turma / disciplina",
             placeholder="Ex: Turma A — Informática",
         )
         submitted = st.form_submit_button(
@@ -108,13 +108,17 @@ def _render_request_form(settings) -> None:
         st.warning("Informe a finalidade de uso.")
         return
 
+    if not class_name or not class_name.strip():
+        st.warning("Informe a turma.")
+        return
+
     try:
         with services_scope() as services:
             result = services.checkout.request_checkout(
                 badge_uid.strip(),
                 int(quantity),
                 purpose.strip(),
-                class_name.strip() or None,
+                class_name.strip(),
                 settings.cabinet_code,
             )
     except Exception as err:

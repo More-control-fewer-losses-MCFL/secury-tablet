@@ -50,6 +50,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       setState(() => error = 'Informe a finalidade da retirada.');
       return;
     }
+    if (classController.text.trim().isEmpty) {
+      setState(() => error = 'Informe a turma.');
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -83,9 +87,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         badgeUid: badgeUid,
         quantity: quantity,
         purpose: purposeController.text.trim(),
-        className: classController.text.trim().isEmpty
-            ? null
-            : classController.text.trim(),
+        className: classController.text.trim(),
       );
       availability = widget.controller.api.availability();
     } on ApiException catch (exception) {
@@ -345,7 +347,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             maxLength: 100,
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
-              labelText: 'Turma (opcional)',
+              labelText: 'Turma',
               prefixIcon: Icon(Icons.groups_outlined),
             ),
           ),
