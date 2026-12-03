@@ -47,6 +47,8 @@ class Tablet {
     required this.hasRfidTag,
     required this.status,
     required this.updatedAt,
+    this.maintenanceReason,
+    this.maintenanceSince,
   });
 
   final int id;
@@ -54,6 +56,8 @@ class Tablet {
   final bool hasRfidTag;
   final String status;
   final DateTime updatedAt;
+  final String? maintenanceReason;
+  final DateTime? maintenanceSince;
 
   factory Tablet.fromJson(Map<String, dynamic> json) => Tablet(
     id: _asInt(json['id']),
@@ -61,6 +65,10 @@ class Tablet {
     hasRfidTag: json['has_rfid_tag'] == true,
     status: _asString(json['status']),
     updatedAt: _asDate(json['updated_at']),
+    maintenanceReason: json['maintenance_reason']?.toString(),
+    maintenanceSince: json['maintenance_since'] == null
+        ? null
+        : _asDate(json['maintenance_since']),
   );
 }
 

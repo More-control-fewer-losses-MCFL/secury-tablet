@@ -95,3 +95,11 @@ class TabletSheetUnavailableError(AppError):
 
 class TabletSheetUnconfiguredError(AppError):
     """Falta configurar a planilha dos tablets."""
+
+
+class TabletNotFoundError(AppError):
+    """Tablet não cadastrado."""
+
+
+class TabletStateError(AppError):
+    """A operação não é permitida no estado atual do tablet."""

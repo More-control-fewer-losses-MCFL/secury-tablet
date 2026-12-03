@@ -52,6 +52,12 @@ class TabletRepository:
             return []
         return list(self._db.scalars(select(Tablet).where(Tablet.rfid_tag_uid.in_(tags))))
 
+    def get_by_id(self, tablet_id: int, for_update: bool = False) -> Tablet | None:
+        query = select(Tablet).where(Tablet.id == tablet_id)
+        if for_update:
+            query = query.with_for_update()
+        return self._db.scalar(query)
+
     def get_by_asset_code(self, asset_code: str) -> Tablet | None:
         return self._db.scalar(select(Tablet).where(Tablet.asset_code == asset_code))
 

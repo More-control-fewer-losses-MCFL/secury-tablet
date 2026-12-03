@@ -289,6 +289,21 @@ class SystemApi {
         .toList(growable: false);
   }
 
+  /// Admin: tira o tablet de circulação e informa o motivo.
+  Future<Tablet> startMaintenance(int tabletId, String reason) async =>
+      Tablet.fromJson(
+        _asMap(
+          await _client.post('/tablets/$tabletId/maintenance', {
+            'reason': reason,
+          }),
+        ),
+      );
+
+  /// Admin: encerra a manutenção e devolve o tablet ao estoque.
+  Future<Tablet> endMaintenance(int tabletId) async => Tablet.fromJson(
+    _asMap(await _client.post('/tablets/$tabletId/maintenance/end', {})),
+  );
+
   Future<Availability> availability() async =>
       Availability.fromJson(_asMap(await _client.get('/tablets/available')));
 

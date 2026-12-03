@@ -6,6 +6,7 @@ import '../../core/utils/display.dart';
 import '../../models/system_models.dart';
 import '../../services/app_controller.dart';
 import '../../widgets/common_widgets.dart';
+import 'tablet_maintenance_dialog.dart';
 
 class TabletsPage extends StatefulWidget {
   const TabletsPage({required this.controller, super.key});
@@ -26,13 +27,22 @@ class _TabletsPageState extends State<TabletsPage> {
 
   void _reload() => setState(() => tablets = widget.controller.api.tablets());
 
+  Future<void> _open(Tablet tablet) async {
+    final changed = await showTabletMaintenanceDialog(
+      context,
+      api: widget.controller.api,
+      tablet: tablet,
+    );
+    if (changed == true && mounted) _reload();
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const PageHeading(
         'Tablets',
-        'Inventário e disponibilidade informados pela API.',
+        'Inventário e disponibilidade. Toque em um tablet para colocá-lo em manutenção.',
       ),
       FutureBuilder<List<Tablet>>(
         future: tablets,
@@ -74,6 +84,8 @@ class _TabletsPageState extends State<TabletsPage> {
                 for (final tablet in data) ...[
                   const Divider(height: 1),
                   ListTile(
+                    key: Key('tablet-${tablet.assetCode}'),
+                    onTap: () => _open(tablet),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
                     ),
@@ -88,8 +100,11 @@ class _TabletsPageState extends State<TabletsPage> {
                       ),
                     ),
                     subtitle: Text(
-                      'Atualizado ${formatDateTime(tablet.updatedAt)}'
-                      '${tablet.hasRfidTag ? ' · Etiqueta RFID cadastrada' : ''}',
+                      tablet.status == 'MAINTENANCE' &&
+                              (tablet.maintenanceReason ?? '').isNotEmpty
+                          ? 'Manutenção: ${tablet.maintenanceReason}'
+                          : 'Atualizado ${formatDateTime(tablet.updatedAt)}'
+                                '${tablet.hasRfidTag ? ' · Etiqueta RFID cadastrada' : ''}',
                       style: textTheme.bodySmall,
                     ),
                     trailing: StatusPill(

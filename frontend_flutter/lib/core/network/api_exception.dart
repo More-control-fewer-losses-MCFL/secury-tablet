@@ -84,6 +84,9 @@ class ApiException implements Exception {
           'A quantidade solicitada excede os tablets disponíveis.',
       'CabinetBusyError': 'Há uma operação em andamento neste armário.',
       'CabinetNotFoundError': 'Armário não encontrado.',
+      'TabletNotFoundError': 'Tablet não encontrado.',
+      'TabletStateError':
+          'O estado atual do tablet não permite esta operação. Atualize a lista.',
       'SessionNotFoundError': 'Solicitação não encontrada.',
       'InvalidSessionStateError':
           'A solicitação não permite esta operação no estado atual.',
@@ -124,6 +127,7 @@ class ApiException implements Exception {
         'quantity': 'Quantidade',
         'purpose': 'Finalidade',
         'class_name': 'Turma',
+        'reason': 'Motivo',
         'since': 'Data inicial',
         'until': 'Data final',
       };
