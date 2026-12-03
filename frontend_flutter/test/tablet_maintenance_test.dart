@@ -19,7 +19,12 @@ Tablet _tablet(String status, {String? reason}) => Tablet(
   maintenanceReturnOn: reason == null ? null : DateTime(2026, 12, 10),
 );
 
-SystemApi _api(List<http.Request> requests, String status) => SystemApi(
+SystemApi _api(
+  List<http.Request> requests,
+  String status, {
+  int adjusted = 0,
+  int cancelled = 0,
+}) => SystemApi(
   baseUrl: 'http://test.local',
   httpClient: MockClient((request) async {
     requests.add(request);
@@ -33,6 +38,8 @@ SystemApi _api(List<http.Request> requests, String status) => SystemApi(
         'maintenance_reason': status == 'MAINTENANCE' ? 'Tela trincada' : null,
         'maintenance_starts_on': status == 'MAINTENANCE' ? '2026-12-03' : null,
         'maintenance_return_on': status == 'MAINTENANCE' ? '2026-12-10' : null,
+        'adjusted_bookings': adjusted,
+        'cancelled_bookings': cancelled,
       }),
       200,
       headers: {'content-type': 'application/json'},
@@ -193,6 +200,51 @@ void main() {
     });
     expect(find.byKey(const Key('maintenance-start')), findsNothing);
     expect(results, [true]);
+  });
+
+  testWidgets('tells the admin how many bookings were adjusted', (tester) async {
+    final requests = <http.Request>[];
+    await _open(
+      tester,
+      _api(requests, 'MAINTENANCE', adjusted: 2, cancelled: 1),
+      _tablet('AVAILABLE'),
+    );
+
+    await _fill(
+      tester,
+      reason: 'Tela trincada',
+      startsOn: '03/12/2026',
+      returnOn: '10/12/2026',
+    );
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('maintenance-bookings-summary')), findsOneWidget);
+    expect(
+      find.text(
+        '2 reservas foram ajustadas (1 cancelada por inteiro). '
+        'Os professores foram avisados.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says nothing about bookings when none were affected', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    await _open(tester, _api(requests, 'MAINTENANCE'), _tablet('AVAILABLE'));
+
+    await _fill(
+      tester,
+      reason: 'Tela trincada',
+      startsOn: '03/12/2026',
+      returnOn: '10/12/2026',
+    );
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('maintenance-bookings-summary')), findsNothing);
   });
 
   testWidgets('ends maintenance of a tablet that is in maintenance', (

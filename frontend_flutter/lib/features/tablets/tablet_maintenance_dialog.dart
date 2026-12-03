@@ -65,8 +65,19 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
       error = null;
     });
     try {
-      await action();
-      if (mounted) Navigator.pop(context, true);
+      final saved = await action();
+      if (!mounted) return;
+      if (saved.adjustedBookings > 0) {
+        // O aviso fica na tela da lista, depois que esta janela fechar.
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            key: const Key('maintenance-bookings-summary'),
+            duration: const Duration(seconds: 12),
+            content: Text(_bookingsSummary(saved)),
+          ),
+        );
+      }
+      Navigator.pop(context, true);
     } on ApiException catch (exception) {
       if (mounted) setState(() => error = exception.message);
     } on FormatException catch (exception) {
@@ -74,6 +85,20 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
     } finally {
       if (mounted) setState(() => saving = false);
     }
+  }
+
+  String _bookingsSummary(Tablet saved) {
+    final adjusted = saved.adjustedBookings;
+    final cancelled = saved.cancelledBookings;
+    final text = adjusted == 1
+        ? '1 reserva foi ajustada'
+        : '$adjusted reservas foram ajustadas';
+    final extra = cancelled == 0
+        ? ''
+        : cancelled == 1
+        ? ' (1 cancelada por inteiro)'
+        : ' ($cancelled canceladas por inteiro)';
+    return '$text$extra. Os professores foram avisados.';
   }
 
   Future<void> _pick(TextEditingController controller) async {

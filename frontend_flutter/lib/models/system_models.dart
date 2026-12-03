@@ -50,6 +50,8 @@ class Tablet {
     this.maintenanceReason,
     this.maintenanceStartsOn,
     this.maintenanceReturnOn,
+    this.adjustedBookings = 0,
+    this.cancelledBookings = 0,
   });
 
   final int id;
@@ -60,6 +62,10 @@ class Tablet {
   final String? maintenanceReason;
   final DateTime? maintenanceStartsOn;
   final DateTime? maintenanceReturnOn;
+
+  /// Só vem na resposta de "colocar em manutenção": reservas reduzidas/canceladas.
+  final int adjustedBookings;
+  final int cancelledBookings;
 
   factory Tablet.fromJson(Map<String, dynamic> json) => Tablet(
     id: _asInt(json['id']),
@@ -74,6 +80,12 @@ class Tablet {
     maintenanceReturnOn: json['maintenance_return_on'] == null
         ? null
         : _asDate(json['maintenance_return_on']),
+    adjustedBookings: json['adjusted_bookings'] is num
+        ? _asInt(json['adjusted_bookings'])
+        : 0,
+    cancelledBookings: json['cancelled_bookings'] is num
+        ? _asInt(json['cancelled_bookings'])
+        : 0,
   );
 }
 
@@ -82,15 +94,20 @@ class Availability {
     required this.available,
     required this.total,
     required this.tablets,
+    this.reservedNow = 0,
   });
 
   final int available;
   final int total;
   final List<Tablet> tablets;
 
+  /// Tablets reservados por outros professores no horário em andamento.
+  final int reservedNow;
+
   factory Availability.fromJson(Map<String, dynamic> json) => Availability(
     available: _asInt(json['available']),
     total: _asInt(json['total']),
+    reservedNow: json['reserved_now'] is num ? _asInt(json['reserved_now']) : 0,
     tablets: _asList(json['tablets'])
         .map((item) => Tablet.fromJson(item))
         .toList(growable: false),

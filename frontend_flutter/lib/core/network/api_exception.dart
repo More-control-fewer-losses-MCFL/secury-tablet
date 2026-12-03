@@ -102,6 +102,14 @@ class ApiException implements Exception {
       'ProfessorImportConflictError':
           'A importação conflita com cadastros existentes.',
       'ProfessorEmailRequiredError': 'Informe o e-mail de contato do professor.',
+      'NotificationNotFoundError': 'Aviso não encontrado.',
+      'BookingNotFoundError': 'Agendamento não encontrado.',
+      'BookingForbiddenError': 'Esse agendamento é de outro professor.',
+      'BookingInvalidError': 'Essa data ou esse horário não pode ser agendado.',
+      'BookingUnavailableError':
+          'Não há tablets livres suficientes nesse horário.',
+      'BookingStateError':
+          'Só dá para cancelar agendamento que ainda não foi retirado.',
       'ProfessorDeletionBlockedError':
           'Este professor ainda tem tablet retirado ou uma retirada em '
           'andamento. Registre a devolução antes de excluir.',
@@ -115,7 +123,24 @@ class ApiException implements Exception {
       'Terminal não autorizado ou revogado.',
       'Sessão vinculada a outro terminal.',
     };
+    // Mensagens de agendamento são frases curtas escritas pela própria API
+    // (ex.: "Só há 2 tablet(s) livre(s) nesse horário"); são úteis ao usuário.
+    const bookingCodes = {
+      'BookingNotFoundError',
+      'BookingForbiddenError',
+      'BookingInvalidError',
+      'BookingUnavailableError',
+      'BookingStateError',
+    };
     final code = data['code'];
+    final apiMessage = data['detail'];
+    if (code is String &&
+        bookingCodes.contains(code) &&
+        apiMessage is String &&
+        apiMessage.trim().isNotEmpty &&
+        apiMessage.length <= 200) {
+      return ApiException(apiMessage.trim(), statusCode: status);
+    }
     if (code is String && businessMessages.containsKey(code)) {
       return ApiException(businessMessages[code]!, statusCode: status);
     }
@@ -135,6 +160,8 @@ class ApiException implements Exception {
         'quantity': 'Quantidade',
         'purpose': 'Finalidade',
         'class_name': 'Turma',
+        'date': 'Data',
+        'slot': 'Horário',
         'reason': 'Motivo',
         'starts_on': 'Data de saída',
         'return_on': 'Devolução prevista',
