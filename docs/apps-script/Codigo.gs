@@ -247,7 +247,7 @@ function atualizarTablets(lista) {
 
     for (const t of lista) {
       const emManutencao = t.status === "Manutenção";
-      const motivo = emManutencao ? String(t.maintenance_reason || "") : "";
+      const motivo = emManutencao ? textoSeguro(t.maintenance_reason || "") : "";
       const saida = emManutencao ? dataIso(t.maintenance_starts_on) : "";
       const volta = emManutencao ? dataIso(t.maintenance_return_on) : "";
       const idx = codigos.indexOf(t.asset_code);
@@ -306,7 +306,9 @@ function garantirColunasTablets(aba) {
   );
   const corpo = aba.getRange(2, 5, Math.max(aba.getMaxRows() - 1, 1), 3);
   corpo.setFontFamily("Arial").setFontSize(11).setHorizontalAlignment("center");
-  aba.getRange(2, 5, Math.max(aba.getMaxRows() - 1, 1), 1).setHorizontalAlignment("left");
+  aba.getRange(2, 5, Math.max(aba.getMaxRows() - 1, 1), 1)
+    .setHorizontalAlignment("left")
+    .setNumberFormat("@");
   aba.getRange(2, 6, Math.max(aba.getMaxRows() - 1, 1), 2).setNumberFormat("dd/MM/yyyy");
   aba.setColumnWidth(5, 280);
   aba.setColumnWidth(6, 170);
@@ -322,6 +324,8 @@ function garantirLinhas(aba, total) {
 // ----- abas Agenda e Usuários -----
 
 const COR_CABECALHO = "#1F2A44";
+// Aumente quando mudar o visual (colunas, cores, larguras) para o script refazer a formatação.
+const VERSAO_LAYOUT = "1";
 
 const LAYOUT_AGENDA = {
   nome: ABA_AGENDA,
@@ -377,6 +381,13 @@ const LAYOUT_USUARIOS = {
 
 function textoCurto(valor, maximo) {
   return typeof valor === "string" && valor.length <= maximo ? valor : null;
+}
+
+// O Apps Script grava como fórmula todo texto que começa com "=", mesmo em célula de formato texto.
+// O apóstrofo força texto e não aparece na planilha.
+function textoSeguro(valor) {
+  const texto = String(valor);
+  return texto.charAt(0) === "=" ? "'" + texto : texto;
 }
 
 function dataHoraIso(valor) {
@@ -443,8 +454,9 @@ function linhaAgenda(item) {
     inicios[i * 2 + 1] = fim;
   }
   return [
-    dia, quando, professor, matricula, turma, finalidade, quantidade, item.status,
-    retirado, devolvido, observacao
+    dia, textoSeguro(quando), textoSeguro(professor), textoSeguro(matricula),
+    textoSeguro(turma), textoSeguro(finalidade), quantidade, item.status,
+    retirado, devolvido, textoSeguro(observacao)
   ].concat(inicios);
 }
 
@@ -465,7 +477,7 @@ function linhaUsuario(item) {
   if (STATUS_USUARIO.indexOf(item.status) === -1) {
     return null;
   }
-  return [nome, matricula, login || "—", item.status, criado];
+  return [textoSeguro(nome), textoSeguro(matricula), login || "—", item.status, criado];
 }
 
 function atualizarAgenda(lista) {
@@ -504,9 +516,16 @@ function gravarTabela(layout, linhas, rotulo) {
   try {
     lock.waitLock(10000);
     const planilha = SpreadsheetApp.openById(PLANILHA_ID);
-    const aba = abaDaPlanilha(planilha, layout);
+    const existente = planilha.getSheetByName(layout.nome);
+    const aba = existente || criarAba(planilha, layout);
     garantirLinhas(aba, Math.max(linhas.length + 1, 2));
-    prepararAba(aba, layout);
+    // O visual só é refeito quando a aba é nova ou o layout mudou (assim cada envio é rápido).
+    const props = PropertiesService.getScriptProperties();
+    const chave = "layout_" + layout.nome;
+    if (!existente || props.getProperty(chave) !== VERSAO_LAYOUT) {
+      prepararAba(aba, layout);
+      props.setProperty(chave, VERSAO_LAYOUT);
+    }
     const total = layout.colunas.length;
     aba.getRange(2, 1, aba.getMaxRows() - 1, total).clearContent();
     if (linhas.length > 0) {
@@ -524,11 +543,7 @@ function gravarTabela(layout, linhas, rotulo) {
   }
 }
 
-function abaDaPlanilha(planilha, layout) {
-  const existente = planilha.getSheetByName(layout.nome);
-  if (existente) {
-    return existente;
-  }
+function criarAba(planilha, layout) {
   // Fica logo depois da primeira aba conhecida (Resumo, Tablets, Agenda, Usuários, Leituras_RFID).
   const abas = planilha.getSheets();
   let posicao = abas.length;

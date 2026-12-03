@@ -672,9 +672,12 @@ Parte 4 (planilha), PR separado sobre o #29: `services/sheet_snapshot.py` monta 
 `Services.sheet_changed` é chamado depois do commit em agendar/cancelar e nas rotas de
 professor (criar, editar, ativar, excluir, login, importações). Os testes antigos do
 publicador passaram a procurar o último envio de `tablets`, porque agora a Agenda e os
-Usuários saem depois. `docs/apps-script/Codigo.gs` foi validado só em Node com planilha
-simulada; falta rodar no Google (ver `docs/planilha-tablets.md`).
+Usuários saem depois. `docs/apps-script/Codigo.gs` foi validado em Node e na planilha real
+(abas, formatos, contadores do Resumo). Lá apareceu que o Apps Script transforma em fórmula
+todo texto que começa com `=`, mesmo em célula de texto; o script agora põe um apóstrofo na
+frente (`textoSeguro`). O código já está salvo no projeto da planilha, mas a implantação
+ainda é a versão antiga (ver `docs/planilha-tablets.md`).
 
-Três próximos itens: publicar o Apps Script novo e conferir as abas no site real (com
-autorização do usuário); integrar o PR #27 e reapontar a cadeia; decidir se o admin poderá
+Três próximos itens: criar `EMAIL_TOKEN`, publicar a nova versão do Apps Script e conferir
+as abas no site real (com autorização do usuário); integrar o PR #27 e reapontar a cadeia; decidir se o admin poderá
 reservar em nome do professor.

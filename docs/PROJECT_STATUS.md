@@ -660,10 +660,17 @@ repositório). `docs/planilha-tablets.md` tem os passos de publicação e as fó
 Resumo ("Reservados agora" e "Livres agora").
 
 Validação: pytest tests/unit (todos passando) e Ruff nos arquivos alterados. O Apps Script
-foi testado fora do Google, em Node, com uma planilha simulada (tablets, agenda, usuários,
-e-mail com senha, texto que parece fórmula) e com os envios reais gerados pelo Python.
-**Não** foi executado no Google nem enviou e-mail real. Pendente, com autorização do
-usuário: colar o script no projeto da planilha, criar `EMAIL_TOKEN`, publicar nova versão da
-implantação (a URL `/exec` não muda), definir `NOTIFY_EMAIL_TOKEN` no Railway, criar as
-fórmulas do Resumo e conferir as abas no site real. Risco: a planilha é compartilhada por
-link, então nomes, matrículas e usuários de login ficam visíveis a quem tiver o link.
+foi testado em Node, com uma planilha simulada (tablets, agenda, usuários, e-mail com senha,
+texto que parece fórmula) e com os envios reais gerados pelo Python, e depois na planilha
+real (2026-12-03), com dados fictícios que já foram apagados: abas Agenda e Usuários criadas
+na ordem certa, cores, colunas ocultas, colunas novas de Tablets, manutenção, lista vazia e
+contadores do Resumo ("Reservados agora" e "Livres agora", já criados). O teste real achou um
+defeito que o simulador não via: o Apps Script grava como fórmula todo texto que começa com
+`=`, mesmo em célula de formato texto. Corrigido com um apóstrofo na frente (não aparece na
+planilha) e o simulador passou a imitar esse comportamento. O script já está salvo no projeto
+da planilha, mas a implantação publicada ainda é a versão antiga. Nenhum e-mail real foi
+enviado. Pendente, com autorização do usuário: criar `EMAIL_TOKEN`, publicar nova versão da
+implantação (a URL `/exec` não muda; o Google pede autorização do `MailApp`), definir
+`NOTIFY_EMAIL_TOKEN` no Railway ao integrar e conferir as abas no site real. Risco: a
+planilha é compartilhada por link, então nomes, matrículas e usuários de login ficam visíveis
+a quem tiver o link.

@@ -70,6 +70,10 @@ O código completo está em [apps-script/Codigo.gs](apps-script/Codigo.gs). Ele 
 | `usuarios` | **substitui** o conteúdo da aba `Usuários` (cria a aba se faltar) | `ok:usuarios=N` |
 | `email` + `token` | manda um e-mail de aviso com `MailApp`, só se `token` for igual à propriedade `EMAIL_TOKEN` | `ok:email` |
 
+Texto livre (finalidade, observação, nomes, motivo de manutenção) que começa com `=` é
+gravado com um apóstrofo na frente: sem ele o Apps Script o trataria como fórmula, mesmo na
+coluna de formato texto. O apóstrofo não aparece na planilha.
+
 O app roda como o dono do projeto e é aberto a "Qualquer pessoa": a proteção é a URL longa
 e secreta; para o e-mail há ainda a senha `EMAIL_TOKEN` (quem só conhece a URL não consegue
 mandar e-mail). Se a URL vazar, crie uma nova implantação, atualize
