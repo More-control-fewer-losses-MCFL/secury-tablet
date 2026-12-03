@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     hardware_api_key: SecretStr | None = None
     lock_confirm_timeout_seconds: float = 5.0
     reservation_ttl_minutes: int = 10
+    # Até quantos dias à frente é possível agendar tablets.
+    schedule_max_days_ahead: int = Field(default=60, ge=1, le=365)
 
     api_base_url: str = "http://127.0.0.1:8000"
     admin_username: str = "admin"

@@ -115,3 +115,23 @@ class MaintenanceDateError(AppError):
 
 class TabletStateError(AppError):
     """A operação não é permitida no estado atual do tablet."""
+
+
+class BookingNotFoundError(AppError):
+    """Agendamento não encontrado."""
+
+
+class BookingForbiddenError(AppError):
+    """O agendamento pertence a outro professor."""
+
+
+class BookingInvalidError(AppError):
+    """Data ou horário fora do que pode ser agendado."""
+
+
+class BookingUnavailableError(AppError):
+    """Não há tablets livres suficientes (ou o professor já tem reserva) nesse horário."""
+
+
+class BookingStateError(AppError):
+    """O agendamento não permite esta operação no estado atual."""

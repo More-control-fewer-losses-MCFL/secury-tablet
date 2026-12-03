@@ -1,12 +1,15 @@
 """Monta os serviços já ligados entre si. Usado pela API, pelo Streamlit, scripts e testes."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from armario_tablets.config import Settings
 from armario_tablets.integrations.google_tablet_sheet import TabletSheetPublisher, snapshot_of
 from armario_tablets.integrations.simulated_hardware import Hardware
+from armario_tablets.repositories.booking_repository import BookingRepository
 from armario_tablets.repositories.cabinet_repository import CabinetRepository
 from armario_tablets.repositories.checkout_repository import CheckoutRepository
 from armario_tablets.repositories.event_repository import EventRepository
@@ -24,6 +27,7 @@ from armario_tablets.services.monitoring_service import MonitoringService
 from armario_tablets.services.professor_auth_service import ProfessorAuthService
 from armario_tablets.services.professor_sync_service import ProfessorSyncService
 from armario_tablets.services.return_service import ReturnService
+from armario_tablets.services.schedule_service import ScheduleService
 from armario_tablets.services.tablet_maintenance_service import TabletMaintenanceService
 from armario_tablets.services.tablet_sync_service import TabletSyncService
 
@@ -45,6 +49,7 @@ class Services:
     tablet_sync: TabletSyncService
     tablet_publisher: TabletSheetPublisher
     tablet_maintenance: TabletMaintenanceService
+    schedule: ScheduleService
     monitoring: MonitoringService
 
 
@@ -55,6 +60,7 @@ def build_services(
     *,
     poll_interval_seconds: float = 0.1,
     tablet_publisher: TabletSheetPublisher | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> Services:
     professors = ProfessorRepository(db)
     tablets = TabletRepository(db)
@@ -77,6 +83,16 @@ def build_services(
         publisher.publish_in_background(snapshot_of(tablets.list_all()))
 
     on_change = publish_status if publisher.enabled else None
+    schedule_kwargs = {"clock": clock} if clock is not None else {}
+    schedule = ScheduleService(
+        db,
+        BookingRepository(db),
+        tablets,
+        cabinets,
+        settings.cabinet_code,
+        settings.schedule_max_days_ahead,
+        **schedule_kwargs,
+    )
     checkout = CheckoutService(
         db,
         badges,
@@ -87,6 +103,7 @@ def build_services(
         inventory,
         settings.reservation_ttl_minutes,
         on_inventory_change=on_change,
+        schedule=schedule,
     )
     returns = ReturnService(
         db, cabinets, checkouts, tablets, events, inventory, on_inventory_change=on_change
@@ -98,6 +115,7 @@ def build_services(
         tablet_sync=TabletSyncService(db, tablets),
         tablet_publisher=publisher,
         tablet_maintenance=TabletMaintenanceService(db, tablets, on_change),
+        schedule=schedule,
         availability=AvailabilityService(tablets),
         checkout=checkout,
         returns=returns,

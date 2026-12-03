@@ -13,7 +13,9 @@ def list_available(
     principal: Principal = Depends(require_principal),
     services: Services = Depends(get_services),
 ) -> AvailabilityOut:
-    return services.availability.snapshot(include_tablets=principal.role == "admin")
+    snapshot = services.availability.snapshot(include_tablets=principal.role == "admin")
+    snapshot.reserved_now = services.schedule.reserved_by_others_now(principal.professor_id)
+    return snapshot
 
 
 @router.get("", response_model=list[TabletOut], dependencies=[Depends(require_admin)])

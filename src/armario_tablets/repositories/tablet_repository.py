@@ -33,6 +33,15 @@ class TabletRepository:
         )
         return self._db.scalar(query) or 0
 
+    def count_schedulable(self) -> int:
+        """Tablets que podem ser reservados: fora de manutenção e com etiqueta RFID."""
+        query = (
+            select(func.count())
+            .select_from(Tablet)
+            .where(Tablet.status != TabletStatus.MAINTENANCE, Tablet.rfid_tag_uid.is_not(None))
+        )
+        return self._db.scalar(query) or 0
+
     def count_by_status(self) -> dict[str, int]:
         rows = self._db.execute(select(Tablet.status, func.count()).group_by(Tablet.status))
         return {status: total for status, total in rows}

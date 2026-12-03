@@ -32,6 +32,8 @@ class TabletOut(BaseModel):
 class AvailabilityOut(BaseModel):
     available: int
     total: int
+    # Tablets reservados por agendamentos de outros professores na parte do dia atual.
+    reserved_now: int = 0
     tablets: list[TabletOut]
 
 
