@@ -32,7 +32,9 @@ def sync_professors(
     source: GoogleProfessorSheet = Depends(get_professor_sheet),
     services: Services = Depends(get_services),
 ) -> ProfessorSyncResult:
-    return services.professor_sync.sync(source.read_professors())
+    result = services.professor_sync.sync(source.read_professors())
+    services.sheet_changed()
+    return result
 
 
 def get_csv_service(
@@ -47,5 +49,11 @@ def preview_csv(body: ProfessorCsvInput, service: ProfessorCsvService = Depends(
 
 
 @router.post("/csv/apply", response_model=ProfessorSyncResult)
-def apply_csv(body: ProfessorCsvApply, service: ProfessorCsvService = Depends(get_csv_service)):
-    return service.apply(body)
+def apply_csv(
+    body: ProfessorCsvApply,
+    service: ProfessorCsvService = Depends(get_csv_service),
+    services: Services = Depends(get_services),
+):
+    result = service.apply(body)
+    services.sheet_changed()
+    return result

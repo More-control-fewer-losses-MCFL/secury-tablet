@@ -11,6 +11,7 @@ capacidade nos dias afetados (a reserva mais recente primeiro) e avisa o profess
 manutenção termina antes do dia da reserva, a reserva não é tocada.
 """
 
+import logging
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -55,6 +56,8 @@ from armario_tablets.utils.schedule_rules import (
     slot_times,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class BookingAdjustment:
@@ -97,7 +100,9 @@ class ScheduleService:
         max_days_ahead: int = 60,
         clock: Callable[[], datetime] = utcnow,
         notifier: NotificationService | None = None,
+        on_change: Callable[[], None] | None = None,
     ) -> None:
+        self._on_change = on_change
         self._db = db
         self._bookings = bookings
         self._tablets = tablets
@@ -255,7 +260,9 @@ class ScheduleService:
                 )
             )
             booking.professor = professor
-            return BookingOut.from_model(booking)
+            result = BookingOut.from_model(booking)
+        self._sheet_changed()
+        return result
 
     def cancel(self, booking_id: int, *, professor_id: int | None) -> BookingOut:
         """Cancela uma reserva. `professor_id=None` é o admin (pode cancelar qualquer uma)."""
@@ -271,7 +278,18 @@ class ScheduleService:
                 )
             booking.status = BookingStatus.CANCELLED
             booking.cancelled_at = utcnow()
-            return BookingOut.from_model(booking)
+            result = BookingOut.from_model(booking)
+        self._sheet_changed()
+        return result
+
+    def _sheet_changed(self) -> None:
+        """Avisa a planilha depois do commit; falha aqui nunca desfaz a reserva."""
+        if self._on_change is None:
+            return
+        try:
+            self._on_change()
+        except Exception:
+            logger.exception("Falha ao preparar a atualização da planilha (agenda).")
 
     # ---------- manutenção ----------
 

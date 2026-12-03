@@ -11,6 +11,7 @@ from armario_tablets.models import (
     CheckoutSession,
     ItemStatus,
     Professor,
+    SessionStatus,
 )
 
 
@@ -83,6 +84,21 @@ class CheckoutRepository:
             .where(CheckoutSession.status.in_(HOLDING_STATUSES))
             .options(joinedload(CheckoutSession.professor))
             .order_by(CheckoutSession.started_at)
+        )
+        return list(self._db.scalars(query))
+
+    def list_withdrawn_since(self, since: datetime) -> list[CheckoutSession]:
+        """Sessões em que tablets saíram do armário desde `since` (para a aba Agenda)."""
+        query = (
+            select(CheckoutSession)
+            .where(
+                CheckoutSession.started_at >= since,
+                CheckoutSession.status.in_(
+                    (SessionStatus.OPEN, SessionStatus.DIVERGENT, SessionStatus.COMPLETED)
+                ),
+            )
+            .options(joinedload(CheckoutSession.professor))
+            .order_by(CheckoutSession.started_at, CheckoutSession.id)
         )
         return list(self._db.scalars(query))
 
