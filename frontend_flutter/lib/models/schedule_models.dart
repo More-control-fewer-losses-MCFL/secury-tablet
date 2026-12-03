@@ -1,4 +1,4 @@
-/// Modelos do agendamento de tablets e dos avisos ao professor.
+// Modelos do agendamento de tablets e dos avisos ao professor.
 
 class SchedulePart {
   const SchedulePart({
