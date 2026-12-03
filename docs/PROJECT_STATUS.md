@@ -645,5 +645,25 @@ Migrações 0007 (manutenção), 0008 (e-mail e exclusão) e 0009 (reservas e av
 Validação local: pytest tests/unit e Ruff nos arquivos alterados. Flutter **não** foi
 executado localmente (sem SDK no ambiente): analyze, test e build web dependem do CI.
 Limitações: encerrar a manutenção antes do previsto não devolve as unidades cortadas;
-e-mail exige redeploy do Apps Script e a variável NOTIFY_EMAIL_TOKEN; a aba da planilha
-(Agenda, Usuários, contadores) ainda não foi feita. Sem merge nem deploy.
+e-mail exige redeploy do Apps Script e a variável NOTIFY_EMAIL_TOKEN. Sem merge nem deploy.
+
+### Parte 4: planilha (Agenda, Usuários, contadores e e-mail) — em revisão
+
+Código em PR separado, empilhado sobre o PR #29. O servidor passa a enviar, além dos
+tablets (agora com motivo e datas de manutenção), a aba `Agenda` (reservas e retiradas, com
+`Sem agendamento` para retirada sem reserva) e a aba `Usuários` (nome, matrícula, usuário de
+login, situação). Senha, hash, UID do crachá e e-mail de contato **não** vão para a planilha.
+O envio sai depois de retirada, devolução, manutenção, agendar/cancelar e mudanças de
+cadastro de professor ou de login; falha da planilha nunca desfaz a operação.
+`docs/apps-script/Codigo.gs` é o script completo (o `PLANILHA_ID` fica de fora do
+repositório). `docs/planilha-tablets.md` tem os passos de publicação e as fórmulas do
+Resumo ("Reservados agora" e "Livres agora").
+
+Validação: pytest tests/unit (todos passando) e Ruff nos arquivos alterados. O Apps Script
+foi testado fora do Google, em Node, com uma planilha simulada (tablets, agenda, usuários,
+e-mail com senha, texto que parece fórmula) e com os envios reais gerados pelo Python.
+**Não** foi executado no Google nem enviou e-mail real. Pendente, com autorização do
+usuário: colar o script no projeto da planilha, criar `EMAIL_TOKEN`, publicar nova versão da
+implantação (a URL `/exec` não muda), definir `NOTIFY_EMAIL_TOKEN` no Railway, criar as
+fórmulas do Resumo e conferir as abas no site real. Risco: a planilha é compartilhada por
+link, então nomes, matrículas e usuários de login ficam visíveis a quem tiver o link.

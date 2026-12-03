@@ -666,6 +666,15 @@ Pontos para o próximo revisor: capacidade por dia em `ScheduleService`
 operação); telas em `frontend_flutter/lib/features/schedule` e `notices`.
 Flutter só foi conferido pelo CI; o CI do PR #28 mostrou estouro de largura na janela
 de manutenção (Row com texto longo na fonte de teste), já corrigido com Wrap.
-Três próximos itens: conferir CI do Flutter na cadeia; Parte 4 (aba Agenda, aba Usuários
-e contadores na planilha, com redeploy do Apps Script autorizado pelo usuário); decidir se
-o admin poderá reservar em nome do professor.
+
+Parte 4 (planilha), PR separado sobre o #29: `services/sheet_snapshot.py` monta o retrato
+(tablets, Agenda, Usuários); `TabletSheetPublisher.publish` envia nessa ordem e
+`Services.sheet_changed` é chamado depois do commit em agendar/cancelar e nas rotas de
+professor (criar, editar, ativar, excluir, login, importações). Os testes antigos do
+publicador passaram a procurar o último envio de `tablets`, porque agora a Agenda e os
+Usuários saem depois. `docs/apps-script/Codigo.gs` foi validado só em Node com planilha
+simulada; falta rodar no Google (ver `docs/planilha-tablets.md`).
+
+Três próximos itens: publicar o Apps Script novo e conferir as abas no site real (com
+autorização do usuário); integrar o PR #27 e reapontar a cadeia; decidir se o admin poderá
+reservar em nome do professor.
