@@ -67,3 +67,14 @@ não existir. O app roda como o dono da planilha e é aberto a "Qualquer pessoa"
 
 Enquanto os tablets físicos não chegam, `AA000001`…`AA000025` são etiquetas
 **fictícias**. Troque pela etiqueta real na coluna `Etiqueta RFID` e importe de novo.
+
+## Manutenção de tablets
+
+O admin abre a tela **Tablets**, toca no tablet e informa o motivo da manutenção. O tablet
+passa a `MAINTENANCE` (a planilha mostra "Manutenção") e deixa de contar como disponível.
+Para voltar ao estoque, o admin encerra a manutenção na mesma janela. Tablet retirado só
+entra em manutenção depois da devolução.
+
+- `POST /tablets/{id}/maintenance` com `{"reason": "..."}` (admin).
+- `POST /tablets/{id}/maintenance/end` (admin).
+- Migração `0006` cria `maintenance_reason` e `maintenance_since` em `tablets`.

@@ -24,6 +24,7 @@ from armario_tablets.services.monitoring_service import MonitoringService
 from armario_tablets.services.professor_auth_service import ProfessorAuthService
 from armario_tablets.services.professor_sync_service import ProfessorSyncService
 from armario_tablets.services.return_service import ReturnService
+from armario_tablets.services.tablet_maintenance_service import TabletMaintenanceService
 from armario_tablets.services.tablet_sync_service import TabletSyncService
 
 
@@ -43,6 +44,7 @@ class Services:
     professor_sync: ProfessorSyncService
     tablet_sync: TabletSyncService
     tablet_publisher: TabletSheetPublisher
+    tablet_maintenance: TabletMaintenanceService
     monitoring: MonitoringService
 
 
@@ -95,6 +97,7 @@ def build_services(
         professor_sync=ProfessorSyncService(db, professors),
         tablet_sync=TabletSyncService(db, tablets),
         tablet_publisher=publisher,
+        tablet_maintenance=TabletMaintenanceService(db, tablets, on_change),
         availability=AvailabilityService(tablets),
         checkout=checkout,
         returns=returns,

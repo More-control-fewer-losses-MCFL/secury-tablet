@@ -51,6 +51,8 @@ STATUS_BY_ERROR: dict[type[exc.AppError], int] = {
     exc.TabletImportConflictError: 409,
     exc.TabletSheetUnavailableError: 502,
     exc.TabletSheetUnconfiguredError: 503,
+    exc.TabletNotFoundError: 404,
+    exc.TabletStateError: 409,
 }
 
 

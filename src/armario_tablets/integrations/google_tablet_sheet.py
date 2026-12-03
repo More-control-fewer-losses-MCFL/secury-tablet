@@ -99,10 +99,14 @@ class TabletSnapshot:
     asset_code: str
     status: str
     rfid_tag_uid: str | None
+    maintenance_reason: str | None = None
 
 
 def snapshot_of(tablets: Iterable[Tablet]) -> list[TabletSnapshot]:
-    return [TabletSnapshot(t.asset_code, str(t.status), t.rfid_tag_uid) for t in tablets]
+    return [
+        TabletSnapshot(t.asset_code, str(t.status), t.rfid_tag_uid, t.maintenance_reason)
+        for t in tablets
+    ]
 
 
 # Só um envio por vez; se chegar um envio mais novo, o mais antigo nem sai (cada envio
@@ -167,6 +171,7 @@ class TabletSheetPublisher:
                 "asset_code": item.asset_code,
                 "status": STATUS_LABELS.get(item.status, STATUS_LABELS[TabletStatus.AVAILABLE]),
                 "rfid_tag_uid": item.rfid_tag_uid or "",
+                "maintenance_reason": item.maintenance_reason or "",
             }
             for item in snapshot
         ]
