@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
 import '../models/admin_monitoring.dart';
+import '../models/professor_admin.dart';
 import '../models/system_models.dart';
 
 class SystemApi {
@@ -115,6 +116,88 @@ class SystemApi {
     ),
   );
 
+  Future<ProfessorSearchPage> searchProfessors({
+    required String query,
+    bool? active,
+    int offset = 0,
+  }) async => ProfessorSearchPage.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/search', {
+        'query': query,
+        'active': active,
+        'offset': offset,
+      }),
+    ),
+  );
+
+  Future<AdminProfessor> professorDetail(int id) async =>
+      AdminProfessor.fromJson(
+        _asMap(await _client.get('/admin/professors/$id')),
+      );
+
+  Future<AdminProfessor> editProfessorProfile({
+    required int id,
+    required String name,
+    required String registration,
+  }) async => AdminProfessor.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/$id/details', {
+        'name': name,
+        'registration': registration,
+      }),
+    ),
+  );
+
+  Future<AdminProfessor> replaceProfessorBadge({
+    required int id,
+    required String badge,
+    required String revision,
+  }) async => AdminProfessor.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/$id/badge', {
+        'badge_uid': badge,
+        'badge_revision': revision,
+      }),
+    ),
+  );
+
+  Future<AdminProfessor> setProfessorActive(AdminProfessor record) async =>
+      AdminProfessor.fromJson(
+        _asMap(
+          await _client.post(
+            '/admin/professors/${record.professor.id}/active',
+            {
+              'active': !record.professor.active,
+              'expected_active': record.professor.active,
+              'expected_pending_tablets': record.pendingTablets,
+            },
+          ),
+        ),
+      );
+
+  Future<ProfessorCsvPreview> previewProfessorCsv(String csv) async =>
+      ProfessorCsvPreview.fromJson(
+        _asMap(
+          await _client.post('/admin/professors/csv/preview', {
+            'csv_text': csv,
+          }),
+        ),
+      );
+
+  Future<ProfessorCsvCounts> applyProfessorCsv({
+    required String csv,
+    required String token,
+    required bool confirmSensitive,
+  }) async => ProfessorCsvCounts.fromJson(
+    _asMap(
+      await _client.post('/admin/professors/csv/apply', {
+        'csv_text': csv,
+        'preview_token': token,
+        'confirm_sensitive': confirmSensitive,
+      }),
+    ),
+  );
+
   Future<Professor> saveProfessor({
     int? id,
     required String name,
@@ -143,6 +226,14 @@ class SystemApi {
     return (result['leituras'] as List)
         .map((row) => RfidReading.fromJson(_asMap(row)))
         .toList(growable: false);
+  }
+
+  Future<String> latestSheetBadgeUid() async {
+    final result = _asMap(
+      await _client.get('/admin/rfid/ultima-leitura-planilha'),
+    );
+    if (result['uid'] case final String uid when uid.isNotEmpty) return uid;
+    throw const FormatException('Leitura RFID sem UID.');
   }
 
   Future<({int imported, int duplicate, int rejected})> importRfidReadings() async {

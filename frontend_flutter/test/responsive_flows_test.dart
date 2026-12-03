@@ -18,6 +18,14 @@ const _professor = {
   'created_at': '2026-01-01T12:00:00Z',
 };
 
+const _professorDetail = {
+  ..._professor,
+  'masked_badge': '***BEEF',
+  'username': null,
+  'pending_tablets': 1,
+  'badge_revision': 'fictional-revision',
+};
+
 const _loan = {
   'session_id': 42,
   'professor_name': 'Ana Teste',
@@ -42,122 +50,141 @@ const _alert = {
 };
 
 /// Complete, fictional API fixture also usable by isolated visual previews.
-SystemApi createResponsiveApi({List<http.Request>? requests}) => SystemApi(
-  baseUrl: 'http://test.local',
-  httpClient: MockClient((request) async {
-    requests?.add(request);
-    Object? body;
-    switch (request.url.path) {
-      case '/health':
-        body = {'status': 'ok', 'database': 'ok'};
-        break;
-      case '/auth/rfid':
-      case '/auth/professor/login':
-        body = {
-          'access_token': 'fictional-teacher-token',
-          'expires_in': 600,
-          'professor': _professor,
-        };
-        break;
-      case '/auth/professor/session':
-        body = {'role': 'professor', 'professor': _professor};
-        break;
-      case '/admin/professors/7/credentials':
-        body = {
-          'professor_id': 7,
-          'username': jsonDecode(request.body)['username'],
-        };
-        break;
-      case '/checkout-requests':
-        body = {
-          'session_id': 43,
-          'status': 'UNLOCKED',
-          'professor_name': 'Ana Teste',
-          'requested_quantity': 1,
-          'taken_quantity': 0,
-          'pending_quantity': 0,
-          'items': [],
-          'duplicate_event': false,
-          'divergence': null,
-        };
-        break;
-      case '/admin/login':
-        body = {
-          'access_token': 'fictional-admin-token',
-          'username': 'admin',
-          'expires_in': 600,
-        };
-        break;
-      case '/admin/session':
-        body = {'username': 'admin', 'role': 'admin'};
-        break;
-      case '/tablets/available':
-        // Teacher availability intentionally contains no individual assets.
-        body = {'available': 4, 'total': 6, 'tablets': []};
-        break;
-      case '/tablets':
-        body = [
-          for (var id = 1; id <= 6; id++)
-            {
-              'id': id,
-              'asset_code': 'TAB-00$id',
-              'has_rfid_tag': true,
-              'status': id <= 4
-                  ? 'AVAILABLE'
-                  : id == 5
-                  ? 'CHECKED_OUT'
-                  : 'MAINTENANCE',
-              'updated_at': '2026-11-12T10:00:00Z',
+SystemApi createResponsiveApi({List<http.Request>? requests}) {
+  var profile = <String, dynamic>{..._professorDetail};
+  return SystemApi(
+    baseUrl: 'http://test.local',
+    httpClient: MockClient((request) async {
+      requests?.add(request);
+      Object? body;
+      switch (request.url.path) {
+        case '/health':
+          body = {'status': 'ok', 'database': 'ok'};
+          break;
+        case '/auth/rfid':
+        case '/auth/professor/login':
+          body = {
+            'access_token': 'fictional-teacher-token',
+            'expires_in': 600,
+            'professor': _professor,
+          };
+          break;
+        case '/auth/professor/session':
+          body = {'role': 'professor', 'professor': _professor};
+          break;
+        case '/admin/professors/7/credentials':
+          profile['username'] = jsonDecode(request.body)['username'];
+          body = {
+            'professor_id': 7,
+            'username': jsonDecode(request.body)['username'],
+          };
+          break;
+        case '/checkout-requests':
+          body = {
+            'session_id': 43,
+            'status': 'UNLOCKED',
+            'professor_name': 'Ana Teste',
+            'requested_quantity': 1,
+            'taken_quantity': 0,
+            'pending_quantity': 0,
+            'items': [],
+            'duplicate_event': false,
+            'divergence': null,
+          };
+          break;
+        case '/admin/login':
+          body = {
+            'access_token': 'fictional-admin-token',
+            'username': 'admin',
+            'expires_in': 600,
+          };
+          break;
+        case '/admin/session':
+          body = {'username': 'admin', 'role': 'admin'};
+          break;
+        case '/tablets/available':
+          // Teacher availability intentionally contains no individual assets.
+          body = {'available': 4, 'total': 6, 'tablets': []};
+          break;
+        case '/tablets':
+          body = [
+            for (var id = 1; id <= 6; id++)
+              {
+                'id': id,
+                'asset_code': 'TAB-00$id',
+                'has_rfid_tag': true,
+                'status': id <= 4
+                    ? 'AVAILABLE'
+                    : id == 5
+                    ? 'CHECKED_OUT'
+                    : 'MAINTENANCE',
+                'updated_at': '2026-11-12T10:00:00Z',
+              },
+          ];
+          break;
+        case '/history':
+          final status = request.url.queryParameters['status'];
+          final rows = status == null || status == 'DIVERGENT'
+              ? [_loan]
+              : <Map<String, Object?>>[];
+          body = {
+            'total': rows.length,
+            'limit': int.parse(request.url.queryParameters['limit'] ?? '20'),
+            'offset': 0,
+            'rows': rows,
+          };
+          break;
+        case '/admin/overview':
+          body = {
+            'inventory': {
+              'total': 6,
+              'available': 4,
+              'checked_out': 1,
+              'maintenance': 1,
             },
-        ];
-        break;
-      case '/history':
-        final status = request.url.queryParameters['status'];
-        final rows = status == null || status == 'DIVERGENT'
-            ? [_loan]
-            : <Map<String, Object?>>[];
-        body = {
-          'total': rows.length,
-          'limit': int.parse(request.url.queryParameters['limit'] ?? '20'),
-          'offset': 0,
-          'rows': rows,
-        };
-        break;
-      case '/admin/overview':
-        body = {
-          'inventory': {
-            'total': 6,
-            'available': 4,
-            'checked_out': 1,
-            'maintenance': 1,
-          },
-          'sessions': {'open': 0, 'divergent': 1, 'in_flight': 0},
-          'alert_events_total': 1,
-          'recent_alerts': [_alert],
-        };
-        break;
-      case '/admin/alerts':
-        body = [_alert];
-        break;
-      case '/admin/professors/lookup':
-        body = _professor;
-        break;
-      case '/admin/professors/7':
-        body = {..._professor, ...jsonDecode(request.body) as Map<String, dynamic>};
-        break;
-      default:
-        return http.Response(
-          jsonEncode({'detail': 'Unexpected test route'}),
-          404,
-        );
-    }
-    return http.Response(
-      jsonEncode(body),
-      200,
-      headers: {'content-type': 'application/json'},
-    );
-  }),
-);
+            'sessions': {'open': 0, 'divergent': 1, 'in_flight': 0},
+            'alert_events_total': 1,
+            'recent_alerts': [_alert],
+          };
+          break;
+        case '/admin/alerts':
+          body = [_alert];
+          break;
+        case '/admin/professors/lookup':
+          body = _professor;
+          break;
+        case '/admin/professors/search':
+          final query = jsonDecode(request.body)['query'] as String;
+          body = {
+            'items': [profile],
+            'has_more': false,
+            'matched_badge_id': query == 'DEADBEEF' ? 7 : null,
+          };
+          break;
+        case '/admin/professors/7':
+          body = profile;
+          break;
+        case '/admin/professors/7/details':
+          profile = {
+            ...profile,
+            ...jsonDecode(request.body) as Map<String, dynamic>,
+          };
+          body = profile;
+          break;
+        default:
+          return http.Response(
+            jsonEncode({'detail': 'Unexpected test route'}),
+            404,
+          );
+      }
+      return http.Response(
+        jsonEncode(body),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }),
+  );
+}
 
 Future<GoRouter> _mount(
   WidgetTester tester, {
@@ -385,15 +412,15 @@ void main() {
 
         router.go('/teachers');
         await tester.pumpAndSettle();
-        expect(find.text('Localizar cadastro'), findsOneWidget);
+        expect(find.text('Nome, matrícula ou crachá'), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.enterText(find.byType(TextField).last, 'DEADBEEF');
-        await tester.ensureVisible(find.text('Consultar'));
-        await tester.tap(find.text('Consultar'));
+        await tester.enterText(
+          find.byKey(const Key('professor-directory-search')),
+          'Ana',
+        );
+        await tester.ensureVisible(find.text('Buscar'));
+        await tester.tap(find.text('Buscar'));
         await tester.pumpAndSettle();
-        expect(find.text('Ana Teste'), findsOneWidget);
-        expect(find.textContaining('Cadastro ativo'), findsOneWidget);
-        expect(find.text('Editar cadastro'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.ensureVisible(find.text('Cadastrar professor'));
@@ -409,21 +436,25 @@ void main() {
           isEmpty,
         );
 
-        await tester.ensureVisible(find.text('Editar cadastro'));
+        final row = find.widgetWithText(ListTile, 'Ana Teste');
+        await tester.ensureVisible(row);
+        await tester.tap(row);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Editar cadastro'));
+        expect(find.text('Cadastro ativo'), findsOneWidget);
+        expect(find.text('Tablets a devolver: 1'), findsOneWidget);
+        await tester.ensureVisible(find.text('Editar dados'));
+        await tester.tap(find.text('Editar dados'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextFormField).first, 'Ana Editada');
         await tester.tap(find.text('Salvar cadastro'));
         await tester.pumpAndSettle();
         expect(find.text('Ana Editada'), findsOneWidget);
         final edit = requests.singleWhere(
-          (request) => request.url.path == '/admin/professors/7',
+          (request) => request.url.path == '/admin/professors/7/details',
         );
         expect(jsonDecode(edit.body), {
           'name': 'Ana Editada',
           'registration': 'P-007',
-          'active': true,
         });
         expect(tester.takeException(), isNull);
       } finally {

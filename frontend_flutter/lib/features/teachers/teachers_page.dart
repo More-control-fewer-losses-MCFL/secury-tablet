@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/professor_admin.dart';
 import '../../models/system_models.dart';
 import '../../services/app_controller.dart';
 import '../../widgets/common_widgets.dart';
-import 'professor_credentials_dialog.dart';
+import 'professor_csv_dialog.dart';
+import 'professor_detail_dialog.dart';
 import 'professor_form_dialog.dart';
 
 class TeachersPage extends StatefulWidget {
@@ -17,210 +19,244 @@ class TeachersPage extends StatefulWidget {
 }
 
 class _TeachersPageState extends State<TeachersPage> {
-  final badgeController = TextEditingController();
-  Professor? professor;
-  bool loading = false;
-  String? error;
+  final _searchField = TextEditingController();
+  List<AdminProfessor> _results = [];
+  String _query = '';
+  bool? _active;
+  bool _hasMore = false;
+  bool _loading = true;
+  String? _error;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
-    badgeController.dispose();
+    _searchField.dispose();
     super.dispose();
   }
 
-  Future<void> _lookup() async {
-    if (loading) return;
+  Future<void> _load({bool append = false, bool openBadge = false}) async {
+    final request = ++_request;
+    final offset = append ? _results.length : 0;
     setState(() {
-      loading = true;
-      error = null;
-      professor = null;
+      _loading = true;
+      _error = null;
     });
     try {
-      final found = await widget.controller.api.lookupProfessor(
-        badgeController.text,
+      final page = await widget.controller.api.searchProfessors(
+        query: _query,
+        active: _active,
+        offset: offset,
       );
-      if (mounted) setState(() => professor = found);
-    } on ApiException catch (exception) {
-      if (mounted) setState(() => error = exception.message);
-    } on FormatException catch (exception) {
-      if (mounted) setState(() => error = exception.message);
-    } finally {
-      if (mounted) setState(() => loading = false);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _results = append ? [..._results, ...page.items] : page.items;
+        _hasMore = page.hasMore;
+        _loading = false;
+      });
+      if (page.matchedBadgeId case final int id when openBadge) {
+        await _openDetail(id);
+      }
+    } on ApiException catch (error) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+        if (!append) {
+          _results = [];
+          _hasMore = false;
+        }
+      });
     }
   }
 
-  Future<void> _openForm({Professor? existing}) async {
+  void _submitSearch() {
+    _query = _searchField.text.trim();
+    _load(openBadge: true);
+  }
+
+  Future<void> _create() async {
     final saved = await showDialog<Professor>(
       context: context,
-      builder: (context) => ProfessorFormDialog(
-        api: widget.controller.api,
-        professor: existing,
-      ),
+      builder: (_) => ProfessorFormDialog(api: widget.controller.api),
     );
-    if (saved == null || !mounted) return;
-    setState(() {
-      if (existing == null) badgeController.clear();
-      professor = saved;
-      error = null;
-    });
+    if (!mounted || saved == null) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Professor cadastrado.')));
+    await _openDetail(saved.id);
+  }
+
+  Future<void> _openDetail(int id) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ProfessorDetailDialog(api: widget.controller.api, id: id),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _import() async {
+    final result = await showDialog<ProfessorCsvCounts>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProfessorCsvDialog(api: widget.controller.api),
+    );
+    if (!mounted || result == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          existing == null ? 'Professor cadastrado.' : 'Cadastro atualizado.',
+          'Importação concluída. ${result.created} inclusões, '
+          '${result.updated} alterações e ${result.unchanged} sem mudança.',
         ),
       ),
     );
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const PageHeading(
         'Professores',
-        'Cadastre professores, vincule crachás e gerencie o acesso.',
+        'Consulte os cadastros e gerencie o acesso ao armário.',
       ),
-      if (error != null) ...[
-        InlineNotice(message: error!),
-        const SizedBox(height: AppSpacing.md),
-      ],
       SectionCard(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionTitle('Localizar cadastro'),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Leia o crachá ou informe o UID para consultar o professor.',
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppTheme.muted),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                FilledButton.icon(
+                  onPressed: _create,
+                  icon: const Icon(Icons.person_add_alt_outlined),
+                  label: const Text('Cadastrar professor'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _import,
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text('Importar CSV'),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.lg),
             LayoutBuilder(
               builder: (context, constraints) {
                 final field = TextField(
-                  controller: badgeController,
-                  enabled: !loading,
+                  key: const Key('professor-directory-search'),
+                  controller: _searchField,
+                  textInputAction: TextInputAction.search,
                   autocorrect: false,
                   enableSuggestions: false,
-                  onSubmitted: (_) => _lookup(),
-                  textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    labelText: 'UID do crachá',
-                    prefixIcon: Icon(Icons.contactless_outlined),
+                  onSubmitted: (_) => _submitSearch(),
+                  maxLength: 120,
+                  decoration: InputDecoration(
+                    labelText: 'Nome, matrícula ou crachá',
+                    hintText: 'Digite ou leia o crachá',
+                    prefixIcon: const Icon(Icons.search),
+                    counterText: '',
+                    suffixIcon: IconButton(
+                      tooltip: 'Limpar busca',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchField.clear();
+                        _submitSearch();
+                      },
+                    ),
                   ),
                 );
-                final button = FilledButton.icon(
-                  onPressed: loading ? null : _lookup,
-                  icon: const Icon(Icons.search_outlined),
-                  label: Text(loading ? 'Consultando…' : 'Consultar'),
+                final button = OutlinedButton(
+                  onPressed: _submitSearch,
+                  child: const Text('Buscar'),
                 );
-                final stack =
-                    constraints.maxWidth < 560 ||
-                    MediaQuery.textScalerOf(context).scale(1) > 1.25;
-                return stack
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          field,
-                          const SizedBox(height: AppSpacing.sm),
-                          button,
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(child: field),
-                          const SizedBox(width: AppSpacing.sm),
-                          button,
-                        ],
-                      );
+                if (constraints.maxWidth < 480) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      field,
+                      const SizedBox(height: AppSpacing.sm),
+                      button,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: AppSpacing.sm),
+                    button,
+                  ],
+                );
               },
             ),
-            if (professor != null) ...[
-              const Divider(height: AppSpacing.xl),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    backgroundColor: Theme.of(context)
-                        .colorScheme
-                        .primaryContainer,
-                    child: Icon(
-                      Icons.person_outline,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                for (final filter in [
+                  (null, 'Todos'),
+                  (true, 'Ativos'),
+                  (false, 'Inativos'),
+                ])
+                  ChoiceChip(
+                    label: Text(filter.$2),
+                    selected: _active == filter.$1,
+                    onSelected: (selected) {
+                      if (!selected) return;
+                      _active = filter.$1;
+                      _query = _searchField.text.trim();
+                      _load();
+                    },
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          professor!.name,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          'Matrícula ${professor!.registration}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              StatusPill(
-                professor!.active ? 'Cadastro ativo' : 'Cadastro inativo',
-                color: professor!.active ? AppTheme.success : AppTheme.warning,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: loading
-                    ? null
-                    : () => _openForm(existing: professor),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Editar cadastro'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              OutlinedButton.icon(
-                onPressed: loading
-                    ? null
-                    : () async {
-                        final value = await showDialog<String>(
-                          context: context,
-                          builder: (context) => ProfessorCredentialsDialog(
-                            professor: professor!,
-                            api: widget.controller.api,
-                          ),
-                        );
-                        if (value != null && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Acesso do professor salvo: $value',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.manage_accounts_outlined),
-                label: const Text('Configurar usuário e senha'),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (_loading) const LinearProgressIndicator(),
+            if (_error case final error?) ...[
+              InlineNotice(message: error),
+              TextButton(
+                onPressed: _load,
+                child: const Text('Tentar novamente'),
               ),
             ],
+            if (!_loading && _error == null && _results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Text(
+                  _query.isEmpty && _active == null
+                      ? 'Nenhum professor cadastrado.'
+                      : 'Nenhum professor encontrado com essa busca.',
+                ),
+              ),
+            for (final result in _results) ...[
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.person_outline),
+                title: Text(result.professor.name),
+                subtitle: Text(
+                  '${result.professor.registration} · ${result.maskedBadge}'
+                  ' · ${result.professor.active ? 'Ativo' : 'Inativo'}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openDetail(result.professor.id),
+              ),
+            ],
+            if (_hasMore)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _loading ? null : () => _load(append: true),
+                  child: const Text('Carregar mais'),
+                ),
+              ),
           ],
-        ),
-      ),
-      const SizedBox(height: AppSpacing.md),
-      SectionCard(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: loading ? null : () => _openForm(),
-            icon: const Icon(Icons.person_add_alt_outlined),
-            label: const Text('Cadastrar professor'),
-          ),
         ),
       ),
     ],

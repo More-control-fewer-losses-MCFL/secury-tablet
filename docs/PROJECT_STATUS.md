@@ -1,5 +1,27 @@
 # Estado da engenharia — Secury Tablet
 
+## Cadastro de professores — prévia local
+
+Branch `feat/melhorias-cadastro-professores`, baseada em `ed4fb3a`. Prévia
+avaliada na cópia `secury-tablet-professores` e pronta para revisão na `main`.
+
+- Diretório administrativo no Flutter com busca e filtros, ficha com acesso por
+  senha, crachá mascarado e número de tablets a devolver.
+- CSV privado com revisão de inclusões, mudanças e erros. A aplicação revalida o
+  lote e exige confirmação para trocas de crachá e desativações.
+- A migração `0006` adiciona a revisão da sessão RFID do professor. A troca de
+  crachá invalida as sessões RFID anteriores e preserva o ID do cadastro.
+- **Buscar último UID** consulta as abas RFID configuradas no Google Sheets e
+  preenche o campo do crachá no cadastro ou na troca. O administrador confere o
+  UID antes de salvar a ficha.
+- A prévia usa MySQL isolado e hardware simulado. Roteiro em
+  [Cadastro de professores](google-sheets-professors.md#prévia--importação-de-csv-privado).
+- Validação local: 191 testes unitários Python, 85 testes Flutter, Ruff e
+  `flutter analyze`. A API local respondeu com MySQL ativo, abriu uma ficha e
+  produziu a prévia CSV sem gravar o cadastro. No Edge, foram verificados o
+  seletor do arquivo, os erros por linha e a gravação de um lote fictício com
+  confirmação explícita de troca de crachá e desativação.
+
 ## Planilha dos tablets ligada ao pedido do professor — 2026-12-02
 
 Estado: **em revisão**. Branch `feat/tablets-planilha` a partir de `main` af7f081.

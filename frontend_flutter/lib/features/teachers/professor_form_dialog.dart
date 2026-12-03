@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/system_models.dart';
 import '../../services/system_api.dart';
 import '../../widgets/common_widgets.dart';
+import 'professor_badge_field.dart';
 
 class ProfessorFormDialog extends StatefulWidget {
   const ProfessorFormDialog({required this.api, this.professor, super.key});
@@ -42,14 +43,19 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
       _error = null;
     });
     try {
-      final badge = _badge.text.trim();
-      final saved = await widget.api.saveProfessor(
-        id: widget.professor?.id,
-        name: _name.text.trim(),
-        registration: _registration.text.trim(),
-        badgeUid: badge.isEmpty ? null : badge,
-        active: _active,
-      );
+      final existing = widget.professor;
+      final saved = existing == null
+          ? await widget.api.saveProfessor(
+              name: _name.text.trim(),
+              registration: _registration.text.trim(),
+              badgeUid: _badge.text.trim(),
+              active: _active,
+            )
+          : (await widget.api.editProfessorProfile(
+              id: existing.id,
+              name: _name.text.trim(),
+              registration: _registration.text.trim(),
+            )).professor;
       if (mounted) Navigator.of(context).pop(saved);
     } on ApiException catch (exception) {
       if (mounted) setState(() => _error = exception.message);
@@ -93,7 +99,9 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
                 TextFormField(
                   controller: _registration,
                   enabled: !_saving,
-                  textInputAction: TextInputAction.next,
+                  textInputAction: editing
+                      ? TextInputAction.done
+                      : TextInputAction.next,
                   maxLength: 30,
                   decoration: const InputDecoration(
                     labelText: 'Matrícula',
@@ -102,36 +110,24 @@ class _ProfessorFormDialogState extends State<ProfessorFormDialog> {
                   validator: (value) =>
                       value!.trim().isEmpty ? 'Informe a matrícula.' : null,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TextFormField(
-                  controller: _badge,
-                  enabled: !_saving,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: editing ? 'Novo UID do crachá' : 'UID do crachá',
-                    helperText: editing
-                        ? 'Em branco, mantém o crachá atual.'
-                        : null,
+                if (!editing) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  ProfessorBadgeField(
+                    api: widget.api,
+                    controller: _badge,
+                    label: 'UID do crachá',
+                    enabled: !_saving,
                   ),
-                  validator: (value) {
-                    final uid = value!.trim();
-                    if (editing && uid.isEmpty) return null;
-                    final normalized = uid.replaceAll(RegExp(r'[\s:\-]'), '');
-                    return RegExp(r'^[0-9a-fA-F]{4,32}$').hasMatch(normalized)
+                  const SizedBox(height: AppSpacing.sm),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Cadastro ativo'),
+                    value: _active,
+                    onChanged: _saving
                         ? null
-                        : 'Informe um UID hexadecimal de 4 a 32 caracteres.';
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Cadastro ativo'),
-                  value: _active,
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _active = value),
-                ),
+                        : (value) => setState(() => _active = value),
+                  ),
+                ],
                 if (_error case final message?) InlineNotice(message: message),
               ],
             ),

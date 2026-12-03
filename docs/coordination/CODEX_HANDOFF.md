@@ -1,5 +1,17 @@
 # Handoff Codex → ChatGPT
 
+## Prévia local do cadastro de professores
+
+A branch `feat/melhorias-cadastro-professores` está no worktree
+`secury-tablet-professores`, com base `ed4fb3a`, para revisão na `main`.
+Nesta prévia, a interface usa a porta 8503, a API usa 8011 e o MySQL isolado usa
+3308. O administrador é `admin`, com a senha indicada por `ADMIN_PASSWORD` no
+`.env` do worktree. A migração `0006` dá suporte à revogação de sessões RFID.
+
+A avaliação tem três cenários: encontrar um professor sem o crachá, confirmar
+uma troca de crachá ou desativação na ficha, e revisar um lote CSV antes da
+gravação. Usar cadastros fictícios na stack de prévia.
+
 Atualização mais recente: seção W, 2026-11-26 — sincronização de professores pelo link público da planilha (sem OAuth) em revisão na branch feat/sheets-public-csv.
 
 ## A. Identificação

@@ -74,7 +74,13 @@ def rfid_login(
     expires = min(int(time.time()) + settings.professor_session_ttl_minutes * 60, terminal["exp"])
     return {
         "access_token": sign_claims(
-            {"role": "professor", "sub": professor.id, "terminal": terminal["sub"], "exp": expires},
+            {
+                "role": "professor",
+                "sub": professor.id,
+                "terminal": terminal["sub"],
+                "rfid_revision": professor.rfid_revision,
+                "exp": expires,
+            },
             settings,
         ),
         "token_type": "bearer",

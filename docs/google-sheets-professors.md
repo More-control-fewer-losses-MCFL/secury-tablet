@@ -4,6 +4,29 @@ Estado em revisão. Integração manual pelo administrador; MySQL continua princ
 Não usa `Leituras_RFID` como autorização, não emite token Google para o navegador,
 não autentica administrador pela planilha e não comanda hardware.
 
+## Prévia — importação de CSV privado
+
+Entre como administrador e abra **Professores → Importar CSV**. Use um arquivo
+UTF-8 de até 256 KiB, separado por vírgula ou ponto e vírgula. A primeira linha
+deve conter `registration,name,badge_uid,active`. Mantenha matrícula e crachá em
+colunas de texto na planilha para preservar zeros à esquerda.
+
+A revisão mostra inclusões, alterações, registros sem mudança e erros por linha.
+O lote com erros precisa ser corrigido e revisado de novo. Trocas de crachá e
+desativações exigem confirmação na tela. **Gravar no MySQL** revalida a prévia e
+grava em uma única transação. A matrícula localiza o cadastro existente. Linhas
+que não constam no arquivo ficam fora da operação. Configure senhas pela ficha
+do professor.
+
+Para avaliar a prévia com os dados fictícios de demonstração, este CSV cria
+um professor e propõe uma troca de crachá e desativação em outro:
+
+```csv
+registration,name,badge_uid,active
+00042,Docente CSV,AF004200,TRUE
+DEMO-002,Professor Bruno (demo),AF004201,FALSE
+```
+
 ## Planilha e contrato
 
 Criar a aba `Professores`, com A1:D1 exatamente:

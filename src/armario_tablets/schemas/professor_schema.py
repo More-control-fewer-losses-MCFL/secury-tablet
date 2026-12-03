@@ -17,15 +17,18 @@ class ProfessorOut(BaseModel):
     created_at: datetime
 
 
-class ProfessorDetails(BaseModel):
+class ProfessorProfile(BaseModel):
     registration: str = Field(min_length=1, max_length=30)
     name: str = Field(min_length=1, max_length=120)
-    active: StrictBool
 
     @field_validator("registration", "name", mode="before")
     @classmethod
     def strip_text(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+
+class ProfessorDetails(ProfessorProfile):
+    active: StrictBool
 
 
 class ProfessorBadgeLookup(BaseModel):
@@ -50,3 +53,35 @@ class ProfessorUpdate(ProfessorDetails):
     @classmethod
     def normalize_badge(cls, value: str | None) -> str | None:
         return normalize_uid(value) if value is not None else None
+
+
+class ProfessorAdminSummary(ProfessorOut):
+    masked_badge: str
+
+
+class ProfessorAdminDetail(ProfessorAdminSummary):
+    username: str | None
+    pending_tablets: int
+    badge_revision: str
+
+
+class ProfessorSearch(BaseModel):
+    query: str = Field(default="", max_length=120)
+    active: StrictBool | None = None
+    offset: int = Field(default=0, ge=0)
+
+
+class ProfessorSearchPage(BaseModel):
+    items: list[ProfessorAdminSummary]
+    has_more: bool
+    matched_badge_id: int | None = None
+
+
+class ProfessorBadgeReplacement(ProfessorBadgeLookup):
+    badge_revision: str = Field(min_length=1, max_length=64)
+
+
+class ProfessorActiveChange(BaseModel):
+    active: StrictBool
+    expected_active: StrictBool
+    expected_pending_tablets: int = Field(ge=0)
