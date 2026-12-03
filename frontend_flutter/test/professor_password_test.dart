@@ -71,6 +71,7 @@ void main() {
         find.byType(TextField).at(1),
         'Atividade de laboratório',
       );
+      await tester.enterText(find.byType(TextField).at(2), 'Turma A');
       await tester.ensureVisible(find.text('Confirmar retirada'));
       await tester.tap(find.text('Confirmar retirada'));
       await tester.pumpAndSettle();
@@ -81,6 +82,7 @@ void main() {
       );
       expect(jsonDecode(checkout.body).containsKey('badge_uid'), false);
       expect(jsonDecode(checkout.body)['quantity'], 1);
+      expect(jsonDecode(checkout.body)['class_name'], 'Turma A');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
