@@ -650,3 +650,22 @@ CI do PR #24: o job MySQL aplicou 0005, mas o teste de credenciais exigia
 0004. A checagem agora acompanha as revisões do Alembic e a preparação
 dos testes limpa a tabela de leituras RFID. Duas execuções locais no mesmo
 MySQL 8.4 descartável passaram com 28 testes cada.
+
+
+## Agendamento, manutenção com reservas e avisos
+
+Escopo e regras: `docs/agendamento.md`, `docs/planilha-tablets.md` e
+`docs/professores-email-exclusao.md`. Cadeia de migrações: 0006 (PR #27) → 0007
+manutenção → 0008 e-mail/exclusão → 0009 reservas e avisos. A branch depende do PR #27
+estar integrado; o rascunho PR #28 (manutenção v1, migração 0006 repetida) deve ser
+substituído, não integrado.
+
+Pontos para o próximo revisor: capacidade por dia em `ScheduleService`
+(`_out_on`, `reconcile_capacity`); corte parcial e avisos em
+`NotificationService`; e-mail em `integrations/google_mailer.py` (falha nunca desfaz a
+operação); telas em `frontend_flutter/lib/features/schedule` e `notices`.
+Flutter só foi conferido pelo CI; o CI do PR #28 mostrou estouro de largura na janela
+de manutenção (Row com texto longo na fonte de teste), já corrigido com Wrap.
+Três próximos itens: conferir CI do Flutter na cadeia; Parte 4 (aba Agenda, aba Usuários
+e contadores na planilha, com redeploy do Apps Script autorizado pelo usuário); decidir se
+o admin poderá reservar em nome do professor.

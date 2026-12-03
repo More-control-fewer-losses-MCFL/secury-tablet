@@ -623,3 +623,27 @@ A tela grava no MySQL. O teste roda em uma instância separada com dados fictíc
 
 No PR #24, o teste MySQL passou a comparar a revisão aplicada com a revisão
 atual do Alembic. A suíte passou duas vezes no mesmo banco isolado.
+
+
+## Agendamento de tablets, manutenção e avisos (em revisão)
+
+Branch de trabalho empilhada sobre o PR #27. Reservas por dia e por turno (turno 1:
+07:30–11:30 e 13:00–14:30; turno 2: 14:45–17:00 e 18:00–21:45; o professor escolhe o
+turno inteiro ou só uma parte), calendário e tela **Agendar** no Flutter. Na retirada
+sem reserva, o professor leva só o que sobra depois das reservas da parte do dia em
+andamento.
+
+Manutenção exige motivo, data de saída e devolução prevista. Se já houver reservas nos
+dias em que o tablet ficará fora, o sistema corta **só as unidades em excesso** (reserva
+mais recente primeiro), não mexe em nada se a manutenção termina antes do dia reservado,
+grava um aviso no site e envia e-mail ao professor (Apps Script/MailApp, em segundo
+plano). O professor informa um e-mail de contato no cadastro (não serve para entrar no
+site). O admin exclui usuários: o cadastro é anonimizado, o histórico fica como
+"Usuário removido" e as reservas futuras são canceladas.
+
+Migrações 0007 (manutenção), 0008 (e-mail e exclusão) e 0009 (reservas e avisos).
+Validação local: pytest tests/unit e Ruff nos arquivos alterados. Flutter **não** foi
+executado localmente (sem SDK no ambiente): analyze, test e build web dependem do CI.
+Limitações: encerrar a manutenção antes do previsto não devolve as unidades cortadas;
+e-mail exige redeploy do Apps Script e a variável NOTIFY_EMAIL_TOKEN; a aba da planilha
+(Agenda, Usuários, contadores) ainda não foi feita. Sem merge nem deploy.

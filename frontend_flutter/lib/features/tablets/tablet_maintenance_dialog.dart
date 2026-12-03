@@ -179,13 +179,17 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            // Wrap (e não Row): em telas estreitas ou com fonte grande o texto
+            // desce para a linha de baixo em vez de estourar a largura.
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 StatusPill(
                   tabletStatusLabel(tablet.status),
                   color: tabletStatusColor(tablet.status),
                 ),
-                const SizedBox(width: AppSpacing.sm),
                 Text(
                   'Atualizado ${formatDateTime(tablet.updatedAt)}',
                   style: textTheme.bodySmall,
