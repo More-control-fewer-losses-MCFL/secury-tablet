@@ -54,6 +54,8 @@ STATUS_BY_ERROR: dict[type[exc.AppError], int] = {
     exc.TabletNotFoundError: 404,
     exc.TabletStateError: 409,
     exc.MaintenanceDateError: 422,
+    exc.ProfessorEmailRequiredError: 422,
+    exc.ProfessorDeletionBlockedError: 409,
 }
 
 

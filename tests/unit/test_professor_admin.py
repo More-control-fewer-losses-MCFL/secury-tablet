@@ -46,6 +46,7 @@ def test_admin_manages_professors_without_sheets(admin_client, db):
         "name": "  Docente de teste  ",
         "registration": "  TESTE-0090 ",
         "badge_uid": "00:ab:1234",
+        "email": "docente@escola.example",
         "active": True,
     }
     created = admin_client.post(BASE, json=body)
@@ -92,6 +93,7 @@ def test_directory_masks_badges_and_filters_by_name_registration_and_status(admi
             "name": "Docente Diretório",
             "registration": "0017-T",
             "badge_uid": "BCED0123",
+            "email": "diretorio@escola.example",
             "active": False,
         },
     ).json()

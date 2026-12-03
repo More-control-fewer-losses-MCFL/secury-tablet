@@ -4,12 +4,14 @@ class AdminProfessor {
   AdminProfessor.fromJson(Map<String, dynamic> json)
     : professor = Professor.fromJson(json),
       maskedBadge = json['masked_badge'] as String,
+      email = json['email'] as String?,
       username = json['username'] as String?,
       pendingTablets = json['pending_tablets'] as int? ?? 0,
       badgeRevision = json['badge_revision'] as String?;
 
   final Professor professor;
   final String maskedBadge;
+  final String? email;
   final String? username;
   final int pendingTablets;
   final String? badgeRevision;

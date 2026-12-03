@@ -33,6 +33,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/hardware/events -Heade
 | POST | `/returns/reconcile` | Concilia a devolução tablet a tablet | 200 |
 | POST | `/hardware/events` | Recebe eventos do controlador (idempotente) | 200 |
 | GET | `/history` | Histórico paginado (`status`, `professor_id`, `since`, `until`, `limit`≤100, `offset`) | 200 |
+| POST | `/tablets/{id}/maintenance` e `/maintenance/end` | Admin: põe o tablet em manutenção (motivo, saída e devolução prevista, todos obrigatórios) ou confirma a devolução | 200 |
+| POST | `/admin/professors/{id}/delete` | Admin: exclui o cadastro (corpo `{"registration"}` confirma). Apaga dados pessoais, e-mail e login; o histórico fica como "Usuário removido". Recusa se há tablet retirado ou retirada em andamento | 204 |
 
 ## Erros
 

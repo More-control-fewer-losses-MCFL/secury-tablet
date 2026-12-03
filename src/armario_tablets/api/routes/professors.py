@@ -9,6 +9,7 @@ from armario_tablets.schemas.professor_schema import (
     ProfessorBadgeLookup,
     ProfessorBadgeReplacement,
     ProfessorCreate,
+    ProfessorDeletion,
     ProfessorOut,
     ProfessorProfile,
     ProfessorSearch,
@@ -94,3 +95,11 @@ def change_active(
     service = ProfessorAdminService(db)
     service.change_active(professor_id, body)
     return service.detail(professor_id)
+
+
+@admin_router.post("/{professor_id}/delete", status_code=204)
+def delete_professor(
+    professor_id: int, body: ProfessorDeletion, db: Session = Depends(get_db)
+) -> None:
+    """Exclui o cadastro (irreversível): apaga dados pessoais e login, mantém o histórico."""
+    ProfessorAdminService(db).delete(professor_id, body)

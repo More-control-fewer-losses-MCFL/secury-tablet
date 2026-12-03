@@ -101,6 +101,13 @@ class ApiException implements Exception {
           'A matrícula ou o crachá já está vinculado a um professor.',
       'ProfessorImportConflictError':
           'A importação conflita com cadastros existentes.',
+      'ProfessorEmailRequiredError': 'Informe o e-mail de contato do professor.',
+      'ProfessorDeletionBlockedError':
+          'Este professor ainda tem tablet retirado ou uma retirada em '
+          'andamento. Registre a devolução antes de excluir.',
+      'MaintenanceDateError':
+          'Confira as datas: a saída não pode ser futura e a devolução '
+          'prevista não pode ser antes da saída nem uma data que já passou.',
     };
     // Authentication through RFID requires a separately authorized terminal.
     const terminalMessages = {
@@ -122,6 +129,7 @@ class ApiException implements Exception {
     if (status == 400 || status == 422) {
       const fields = {
         'username': 'Usuário',
+        'email': 'E-mail de contato',
         'password': 'Senha',
         'badge_uid': 'Leitura do crachá',
         'quantity': 'Quantidade',

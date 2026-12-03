@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
@@ -17,9 +18,28 @@ class ProfessorOut(BaseModel):
     created_at: datetime
 
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class ProfessorProfile(BaseModel):
     registration: str = Field(min_length=1, max_length=30)
     name: str = Field(min_length=1, max_length=120)
+    # E-mail de contato (avisos do sistema). Não é o login do site.
+    email: str | None = Field(default=None, max_length=254)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def clean_email(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("O e-mail deve estar em texto.")
+        value = value.strip().lower()
+        if not value:
+            return None
+        if not EMAIL_PATTERN.match(value):
+            raise ValueError("Informe um e-mail válido.")
+        return value
 
     @field_validator("registration", "name", mode="before")
     @classmethod
@@ -57,6 +77,7 @@ class ProfessorUpdate(ProfessorDetails):
 
 class ProfessorAdminSummary(ProfessorOut):
     masked_badge: str
+    email: str | None = None
 
 
 class ProfessorAdminDetail(ProfessorAdminSummary):
@@ -85,3 +106,14 @@ class ProfessorActiveChange(BaseModel):
     active: StrictBool
     expected_active: StrictBool
     expected_pending_tablets: int = Field(ge=0)
+
+
+class ProfessorDeletion(BaseModel):
+    """Confirmação digitada pelo admin: a matrícula do professor que será excluído."""
+
+    registration: str = Field(min_length=1, max_length=30)
+
+    @field_validator("registration", mode="before")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip() if isinstance(value, str) else value

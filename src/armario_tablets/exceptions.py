@@ -61,6 +61,14 @@ class ProfessorLoginInvalidError(AppError):
     """Generic login error that does not disclose account existence or status."""
 
 
+class ProfessorEmailRequiredError(AppError):
+    """O cadastro novo precisa do e-mail de contato."""
+
+
+class ProfessorDeletionBlockedError(AppError):
+    """O professor ainda tem tablet retirado ou retirada em andamento."""
+
+
 class ProfessorRegistrationConflictError(AppError):
     """Matrícula ou crachá já vinculado a um cadastro."""
 

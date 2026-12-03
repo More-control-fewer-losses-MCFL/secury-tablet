@@ -140,14 +140,26 @@ class SystemApi {
     required int id,
     required String name,
     required String registration,
+    String? email,
   }) async => AdminProfessor.fromJson(
     _asMap(
       await _client.post('/admin/professors/$id/details', {
         'name': name,
         'registration': registration,
+        'email': ?email,
       }),
     ),
   );
+
+  /// Exclui o cadastro (irreversível). A matrícula digitada confirma o alvo.
+  Future<void> deleteProfessor({
+    required int id,
+    required String registration,
+  }) async {
+    await _client.post('/admin/professors/$id/delete', {
+      'registration': registration,
+    });
+  }
 
   Future<AdminProfessor> replaceProfessorBadge({
     required int id,
@@ -205,11 +217,13 @@ class SystemApi {
     required String registration,
     required String? badgeUid,
     required bool active,
+    String? email,
   }) async => Professor.fromJson(
     _asMap(
       await _client.post(id == null ? '/admin/professors' : '/admin/professors/$id', {
         'name': name,
         'registration': registration,
+        'email': ?email,
         'badge_uid': ?badgeUid,
         'active': active,
       }),
