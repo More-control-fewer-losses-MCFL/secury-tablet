@@ -128,6 +128,8 @@ class ApiException implements Exception {
         'purpose': 'Finalidade',
         'class_name': 'Turma',
         'reason': 'Motivo',
+        'starts_on': 'Data de saída',
+        'return_on': 'Devolução prevista',
         'since': 'Data inicial',
         'until': 'Data final',
       };

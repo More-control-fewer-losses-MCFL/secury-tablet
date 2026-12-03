@@ -7,7 +7,8 @@ import '../../models/system_models.dart';
 import '../../services/system_api.dart';
 import '../../widgets/common_widgets.dart';
 
-/// Detalhe de um tablet para o admin: coloca em manutenção (com motivo) ou encerra.
+/// Detalhe de um tablet para o admin: coloca em manutenção (motivo, saída e
+/// devolução prevista, tudo obrigatório) ou confirma a devolução.
 /// Devolve `true` quando algo mudou, para a lista recarregar.
 Future<bool?> showTabletMaintenanceDialog(
   BuildContext context, {
@@ -30,6 +31,8 @@ class _TabletMaintenanceDialog extends StatefulWidget {
 
 class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
   final reasonController = TextEditingController();
+  final startsController = TextEditingController();
+  final returnController = TextEditingController();
   bool saving = false;
   String? error;
 
@@ -41,10 +44,16 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
   void initState() {
     super.initState();
     reasonController.text = tablet.maintenanceReason ?? '';
+    // A saída costuma ser hoje; a devolução prevista o admin precisa informar.
+    startsController.text = formatDate(tablet.maintenanceStartsOn ?? DateTime.now());
+    final returnOn = tablet.maintenanceReturnOn;
+    if (returnOn != null) returnController.text = formatDate(returnOn);
   }
 
   @override
   void dispose() {
+    startsController.dispose();
+    returnController.dispose();
     reasonController.dispose();
     super.dispose();
   }
@@ -67,14 +76,72 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
     }
   }
 
+  Future<void> _pick(TextEditingController controller) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: parseDate(controller.text) ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (picked != null) controller.text = formatDate(picked);
+  }
+
   void _start() {
     final reason = reasonController.text.trim();
     if (reason.length < 3) {
       setState(() => error = 'Informe o motivo da manutenção.');
       return;
     }
-    _run(() => widget.api.startMaintenance(tablet.id, reason));
+    if (startsController.text.trim().isEmpty) {
+      setState(() => error = 'Informe a data de saída.');
+      return;
+    }
+    if (returnController.text.trim().isEmpty) {
+      setState(() => error = 'Informe a devolução prevista.');
+      return;
+    }
+    final startsOn = parseDate(startsController.text);
+    final returnOn = parseDate(returnController.text);
+    if (startsOn == null || returnOn == null) {
+      setState(() => error = 'Data inválida. Use dd/mm/aaaa.');
+      return;
+    }
+    if (returnOn.isBefore(startsOn)) {
+      setState(
+        () => error = 'A devolução prevista não pode ser antes da saída.',
+      );
+      return;
+    }
+    _run(
+      () => widget.api.startMaintenance(
+        tablet.id,
+        reason: reason,
+        startsOn: startsOn,
+        returnOn: returnOn,
+      ),
+    );
   }
+
+  Widget _dateField({
+    required Key key,
+    required String label,
+    required TextEditingController controller,
+  }) => TextField(
+    key: key,
+    controller: controller,
+    enabled: !saving,
+    keyboardType: TextInputType.datetime,
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: 'dd/mm/aaaa',
+      suffixIcon: IconButton(
+        tooltip: 'Escolher no calendário',
+        icon: const Icon(Icons.calendar_month_outlined),
+        onPressed: saving ? null : () => _pick(controller),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -107,14 +174,6 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
                 'depois da devolução.',
               )
             else ...[
-              if (inMaintenance && tablet.maintenanceSince != null) ...[
-                Text(
-                  'Em manutenção desde '
-                  '${formatDateTime(tablet.maintenanceSince!)}',
-                  style: textTheme.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
               TextField(
                 key: const Key('maintenance-reason'),
                 controller: reasonController,
@@ -126,9 +185,30 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
                   labelText: 'Motivo da manutenção',
                   hintText: 'Ex.: tela trincada, não carrega',
                   helperText: inMaintenance
-                      ? 'Você pode corrigir o motivo e salvar.'
+                      ? 'Você pode corrigir os dados e salvar.'
                       : null,
                 ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _dateField(
+                      key: const Key('maintenance-starts-on'),
+                      label: 'Saída para manutenção',
+                      controller: startsController,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _dateField(
+                      key: const Key('maintenance-return-on'),
+                      label: 'Devolução prevista',
+                      controller: returnController,
+                    ),
+                  ),
+                ],
               ),
             ],
             if (error != null) ...[
@@ -149,12 +229,12 @@ class _TabletMaintenanceDialogState extends State<_TabletMaintenanceDialog> {
             onPressed: saving
                 ? null
                 : () => _run(() => widget.api.endMaintenance(tablet.id)),
-            child: const Text('Encerrar manutenção'),
+            child: const Text('Confirmar devolução'),
           ),
           FilledButton(
             key: const Key('maintenance-save'),
             onPressed: saving ? null : _start,
-            child: const Text('Salvar motivo'),
+            child: const Text('Salvar alterações'),
           ),
         ] else if (!checkedOut)
           FilledButton(

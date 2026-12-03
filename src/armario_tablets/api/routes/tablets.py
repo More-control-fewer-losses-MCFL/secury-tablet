@@ -27,8 +27,10 @@ def list_tablets(status: str | None = None, services: Services = Depends(get_ser
 def start_maintenance(
     tablet_id: int, body: MaintenanceIn, services: Services = Depends(get_services)
 ) -> TabletOut:
-    """Admin: tira o tablet de circulação e registra o motivo."""
-    return services.tablet_maintenance.start(tablet_id, body.reason)
+    """Admin: tira o tablet de circulação (motivo, data de saída e devolução prevista)."""
+    return services.tablet_maintenance.start(
+        tablet_id, body.reason, starts_on=body.starts_on, return_on=body.return_on
+    )
 
 
 @router.post(

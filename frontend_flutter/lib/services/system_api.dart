@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
+import '../core/utils/display.dart';
 import '../models/admin_monitoring.dart';
 import '../models/professor_admin.dart';
 import '../models/system_models.dart';
@@ -289,15 +290,22 @@ class SystemApi {
         .toList(growable: false);
   }
 
-  /// Admin: tira o tablet de circulação e informa o motivo.
-  Future<Tablet> startMaintenance(int tabletId, String reason) async =>
-      Tablet.fromJson(
-        _asMap(
-          await _client.post('/tablets/$tabletId/maintenance', {
-            'reason': reason,
-          }),
-        ),
-      );
+  /// Admin: tira o tablet de circulação (motivo, dia da saída e devolução
+  /// prevista; os três são obrigatórios).
+  Future<Tablet> startMaintenance(
+    int tabletId, {
+    required String reason,
+    required DateTime startsOn,
+    required DateTime returnOn,
+  }) async => Tablet.fromJson(
+    _asMap(
+      await _client.post('/tablets/$tabletId/maintenance', {
+        'reason': reason,
+        'starts_on': isoDate(startsOn),
+        'return_on': isoDate(returnOn),
+      }),
+    ),
+  );
 
   /// Admin: encerra a manutenção e devolve o tablet ao estoque.
   Future<Tablet> endMaintenance(int tabletId) async => Tablet.fromJson(

@@ -15,7 +15,8 @@ Tablet _tablet(String status, {String? reason}) => Tablet(
   status: status,
   updatedAt: DateTime(2026, 12, 3, 10),
   maintenanceReason: reason,
-  maintenanceSince: reason == null ? null : DateTime(2026, 12, 3, 9),
+  maintenanceStartsOn: reason == null ? null : DateTime(2026, 12, 3),
+  maintenanceReturnOn: reason == null ? null : DateTime(2026, 12, 10),
 );
 
 SystemApi _api(List<http.Request> requests, String status) => SystemApi(
@@ -30,9 +31,8 @@ SystemApi _api(List<http.Request> requests, String status) => SystemApi(
         'status': status,
         'updated_at': '2026-12-03T10:00:00Z',
         'maintenance_reason': status == 'MAINTENANCE' ? 'Tela trincada' : null,
-        'maintenance_since': status == 'MAINTENANCE'
-            ? '2026-12-03T10:00:00Z'
-            : null,
+        'maintenance_starts_on': status == 'MAINTENANCE' ? '2026-12-03' : null,
+        'maintenance_return_on': status == 'MAINTENANCE' ? '2026-12-10' : null,
       }),
       200,
       headers: {'content-type': 'application/json'},
@@ -71,6 +71,29 @@ Future<List<bool?>> _open(
   return results;
 }
 
+Future<void> _fill(
+  WidgetTester tester, {
+  String? reason,
+  String? startsOn,
+  String? returnOn,
+}) async {
+  if (reason != null) {
+    await tester.enterText(find.byKey(const Key('maintenance-reason')), reason);
+  }
+  if (startsOn != null) {
+    await tester.enterText(
+      find.byKey(const Key('maintenance-starts-on')),
+      startsOn,
+    );
+  }
+  if (returnOn != null) {
+    await tester.enterText(
+      find.byKey(const Key('maintenance-return-on')),
+      returnOn,
+    );
+  }
+}
+
 void main() {
   testWidgets('reason is required before sending a tablet to maintenance', (
     tester,
@@ -78,6 +101,7 @@ void main() {
     final requests = <http.Request>[];
     await _open(tester, _api(requests, 'MAINTENANCE'), _tablet('AVAILABLE'));
 
+    await _fill(tester, returnOn: '10/12/2026');
     await tester.tap(find.byKey(const Key('maintenance-start')));
     await tester.pumpAndSettle();
 
@@ -85,7 +109,62 @@ void main() {
     expect(requests, isEmpty);
   });
 
-  testWidgets('starts maintenance with the reason and closes the dialog', (
+  testWidgets('the expected return date cannot be left blank', (tester) async {
+    final requests = <http.Request>[];
+    await _open(tester, _api(requests, 'MAINTENANCE'), _tablet('AVAILABLE'));
+
+    await _fill(tester, reason: 'Tela trincada');
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informe a devolução prevista.'), findsOneWidget);
+    expect(requests, isEmpty);
+  });
+
+  testWidgets('the start date cannot be left blank', (tester) async {
+    final requests = <http.Request>[];
+    await _open(tester, _api(requests, 'MAINTENANCE'), _tablet('AVAILABLE'));
+
+    await _fill(
+      tester,
+      reason: 'Tela trincada',
+      startsOn: '',
+      returnOn: '10/12/2026',
+    );
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informe a data de saída.'), findsOneWidget);
+    expect(requests, isEmpty);
+  });
+
+  testWidgets('an invalid or inverted date is rejected before sending', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    await _open(tester, _api(requests, 'MAINTENANCE'), _tablet('AVAILABLE'));
+
+    await _fill(
+      tester,
+      reason: 'Tela trincada',
+      startsOn: '05/12/2026',
+      returnOn: '31/02/2026',
+    );
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+    expect(find.text('Data inválida. Use dd/mm/aaaa.'), findsOneWidget);
+
+    await _fill(tester, returnOn: '01/12/2026');
+    await tester.tap(find.byKey(const Key('maintenance-start')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A devolução prevista não pode ser antes da saída.'),
+      findsOneWidget,
+    );
+    expect(requests, isEmpty);
+  });
+
+  testWidgets('starts maintenance with reason and dates and closes the dialog', (
     tester,
   ) async {
     final requests = <http.Request>[];
@@ -95,9 +174,11 @@ void main() {
       _tablet('AVAILABLE'),
     );
 
-    await tester.enterText(
-      find.byKey(const Key('maintenance-reason')),
-      'Tela trincada',
+    await _fill(
+      tester,
+      reason: 'Tela trincada',
+      startsOn: '03/12/2026',
+      returnOn: '10/12/2026',
     );
     await tester.tap(find.byKey(const Key('maintenance-start')));
     await tester.pumpAndSettle();
@@ -105,7 +186,11 @@ void main() {
     final request = requests.single;
     expect(request.method, 'POST');
     expect(request.url.path, '/tablets/1/maintenance');
-    expect(jsonDecode(request.body), {'reason': 'Tela trincada'});
+    expect(jsonDecode(request.body), {
+      'reason': 'Tela trincada',
+      'starts_on': '2026-12-03',
+      'return_on': '2026-12-10',
+    });
     expect(find.byKey(const Key('maintenance-start')), findsNothing);
     expect(results, [true]);
   });
@@ -121,6 +206,7 @@ void main() {
     );
 
     expect(find.text('Tela trincada'), findsOneWidget);
+    expect(find.text('10/12/2026'), findsOneWidget);
     await tester.tap(find.byKey(const Key('maintenance-end')));
     await tester.pumpAndSettle();
 

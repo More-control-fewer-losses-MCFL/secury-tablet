@@ -48,7 +48,8 @@ class Tablet {
     required this.status,
     required this.updatedAt,
     this.maintenanceReason,
-    this.maintenanceSince,
+    this.maintenanceStartsOn,
+    this.maintenanceReturnOn,
   });
 
   final int id;
@@ -57,7 +58,8 @@ class Tablet {
   final String status;
   final DateTime updatedAt;
   final String? maintenanceReason;
-  final DateTime? maintenanceSince;
+  final DateTime? maintenanceStartsOn;
+  final DateTime? maintenanceReturnOn;
 
   factory Tablet.fromJson(Map<String, dynamic> json) => Tablet(
     id: _asInt(json['id']),
@@ -66,9 +68,12 @@ class Tablet {
     status: _asString(json['status']),
     updatedAt: _asDate(json['updated_at']),
     maintenanceReason: json['maintenance_reason']?.toString(),
-    maintenanceSince: json['maintenance_since'] == null
+    maintenanceStartsOn: json['maintenance_starts_on'] == null
         ? null
-        : _asDate(json['maintenance_since']),
+        : _asDate(json['maintenance_starts_on']),
+    maintenanceReturnOn: json['maintenance_return_on'] == null
+        ? null
+        : _asDate(json['maintenance_return_on']),
   );
 }
 

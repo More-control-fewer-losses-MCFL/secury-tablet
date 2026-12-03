@@ -70,11 +70,17 @@ Enquanto os tablets físicos não chegam, `AA000001`…`AA000025` são etiquetas
 
 ## Manutenção de tablets
 
-O admin abre a tela **Tablets**, toca no tablet e informa o motivo da manutenção. O tablet
-passa a `MAINTENANCE` (a planilha mostra "Manutenção") e deixa de contar como disponível.
-Para voltar ao estoque, o admin encerra a manutenção na mesma janela. Tablet retirado só
+O admin abre a tela **Tablets**, toca no tablet e informa **três dados, todos obrigatórios**:
+o motivo, o dia em que o tablet saiu e o dia previsto para a devolução. O tablet passa a
+`MAINTENANCE` (a planilha mostra "Manutenção") e deixa de contar como disponível. Quando o
+tablet volta, o admin clica em **Confirmar devolução** na mesma janela. Tablet retirado só
 entra em manutenção depois da devolução.
 
-- `POST /tablets/{id}/maintenance` com `{"reason": "..."}` (admin).
+- A saída é hoje ou uma data passada; a devolução prevista não pode ser antes da saída nem
+  uma data que já passou (máximo de 1 ano à frente).
+- A devolução prevista serve para planejar os agendamentos; o tablet só volta ao estoque
+  quando o admin confirma.
+- `POST /tablets/{id}/maintenance` com `{"reason", "starts_on", "return_on"}` (admin).
 - `POST /tablets/{id}/maintenance/end` (admin).
-- Migração `0006` cria `maintenance_reason` e `maintenance_since` em `tablets`.
+- Migração `0007` cria `maintenance_reason`, `maintenance_starts_on` e
+  `maintenance_return_on` em `tablets`.

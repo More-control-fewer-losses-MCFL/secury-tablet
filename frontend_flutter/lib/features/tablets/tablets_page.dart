@@ -103,6 +103,7 @@ class _TabletsPageState extends State<TabletsPage> {
                       tablet.status == 'MAINTENANCE' &&
                               (tablet.maintenanceReason ?? '').isNotEmpty
                           ? 'Manutenção: ${tablet.maintenanceReason}'
+                                '${tablet.maintenanceReturnOn == null ? '' : ' · volta em ${formatDate(tablet.maintenanceReturnOn!)}'}'
                           : 'Atualizado ${formatDateTime(tablet.updatedAt)}'
                                 '${tablet.hasRfidTag ? ' · Etiqueta RFID cadastrada' : ''}',
                       style: textTheme.bodySmall,

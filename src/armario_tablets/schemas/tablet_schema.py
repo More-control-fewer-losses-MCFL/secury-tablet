@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class TabletOut(BaseModel):
@@ -12,7 +12,8 @@ class TabletOut(BaseModel):
     status: str
     updated_at: datetime
     maintenance_reason: str | None = None
-    maintenance_since: datetime | None = None
+    maintenance_starts_on: date | None = None
+    maintenance_return_on: date | None = None
 
     @classmethod
     def from_model(cls, tablet) -> "TabletOut":
@@ -23,7 +24,8 @@ class TabletOut(BaseModel):
             status=tablet.status,
             updated_at=tablet.updated_at,
             maintenance_reason=tablet.maintenance_reason,
-            maintenance_since=tablet.maintenance_since,
+            maintenance_starts_on=tablet.maintenance_starts_on,
+            maintenance_return_on=tablet.maintenance_return_on,
         )
 
 
@@ -34,7 +36,11 @@ class AvailabilityOut(BaseModel):
 
 
 class MaintenanceIn(BaseModel):
+    """Os três campos são obrigatórios: nenhum pode ficar em branco."""
+
     reason: str = Field(max_length=200)
+    starts_on: date  # dia em que o tablet saiu para manutenção
+    return_on: date  # dia previsto para a devolução
 
     @field_validator("reason")
     @classmethod
@@ -43,3 +49,9 @@ class MaintenanceIn(BaseModel):
         if len(value) < 3:
             raise ValueError("Informe o motivo da manutenção.")
         return value
+
+    @model_validator(mode="after")
+    def _check_dates(self) -> "MaintenanceIn":
+        if self.return_on < self.starts_on:
+            raise ValueError("A devolução prevista não pode ser antes da saída.")
+        return self

@@ -101,5 +101,9 @@ class TabletNotFoundError(AppError):
     """Tablet não cadastrado."""
 
 
+class MaintenanceDateError(AppError):
+    """Data de saída ou de devolução da manutenção fora do permitido."""
+
+
 class TabletStateError(AppError):
     """A operação não é permitida no estado atual do tablet."""
