@@ -32,6 +32,7 @@ class AppController extends ChangeNotifier {
         '/settings',
         '/alerts',
         '/schedule',
+        '/profile',
       }.contains(route);
     }
     if (isTeacher) {
@@ -42,6 +43,7 @@ class AppController extends ChangeNotifier {
         '/history',
         '/totem',
         '/schedule',
+        '/profile',
       }.contains(route);
     }
     return false;
@@ -50,6 +52,13 @@ class AppController extends ChangeNotifier {
   String get displayName =>
       adminSession?.username ?? professor?.name ?? 'Usuário';
   String? get badgeUid => _badgeUid;
+
+  /// Tela de entrada que corresponde ao tipo de acesso atual.
+  String get loginPath => isAdmin
+      ? '/admin/login'
+      : _badgeUid == null
+      ? '/professor/login'
+      : '/login';
 
   Future<Professor> identify(String uid) async {
     final normalizedUid = uid.trim();

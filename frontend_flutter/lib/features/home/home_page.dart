@@ -10,6 +10,7 @@ import '../../widgets/common_widgets.dart';
 import '../shell/locker_illustration.dart';
 import 'admin_monitoring_panel.dart';
 import 'admin_rfid_panel.dart';
+import '../../widgets/page_frame.dart';
 import 'portal_welcome.dart';
 
 class HomePage extends StatefulWidget {
@@ -44,7 +45,9 @@ class _HomePageState extends State<HomePage> {
   void _refresh() => setState(() => dashboard = _load());
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<_DashboardData>(
+  Widget build(BuildContext context) => PageFrame(child: _content(context));
+
+  Widget _content(BuildContext context) => FutureBuilder<_DashboardData>(
     future: dashboard,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
