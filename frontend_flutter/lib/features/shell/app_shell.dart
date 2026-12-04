@@ -5,6 +5,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/app_controller.dart';
 import '../../services/system_api.dart';
+import '../../widgets/page_frame.dart';
 import 'brand_mark.dart';
 import 'notifications_drawer.dart';
 
@@ -157,11 +158,7 @@ class _AppShellState extends State<AppShell> {
   void _openNotifications() => scaffoldKey.currentState?.openEndDrawer();
 
   void _signOut() {
-    final login = widget.controller.isAdmin
-        ? '/admin/login'
-        : widget.controller.badgeUid == null
-        ? '/professor/login'
-        : '/login';
+    final login = widget.controller.loginPath;
     widget.controller.signOut();
     context.go(login);
   }
@@ -171,9 +168,11 @@ class _AppShellState extends State<AppShell> {
     final admin = widget.controller.isAdmin;
     final items = admin ? _adminItems : _teacherItems;
     final path = GoRouterState.of(context).uri.path;
-    final selectedIndex = items
-        .indexWhere((item) => item.path == path)
-        .clamp(0, items.length - 1);
+    final onProfile = path == '/profile';
+    // Na página de perfil nenhum item do menu fica marcado.
+    final selectedIndex = onProfile
+        ? -1
+        : items.indexWhere((item) => item.path == path).clamp(0, items.length - 1);
     return Theme(
       data: admin ? AppTheme.light : AppTheme.teacher,
       child: Builder(
@@ -220,6 +219,8 @@ class _AppShellState extends State<AppShell> {
                           unread: unread,
                           onSelect: select,
                           onLogout: _signOut,
+                          onProfile: () => context.go('/profile'),
+                          profileSelected: onProfile,
                           onNotifications: _openNotifications,
                           onSearch: () => showDialog<void>(
                             context: context,
@@ -256,7 +257,9 @@ class _AppShellState extends State<AppShell> {
                         )
                       : _TopBar(
                           admin: admin,
-                          title: items[selectedIndex].title,
+                          title: onProfile ? 'Perfil' : items[selectedIndex].title,
+                          name: widget.controller.displayName,
+                          onProfile: () => context.go('/profile'),
                           api: widget.controller.api,
                           unread: unread,
                           onNotifications: _openNotifications,
@@ -323,30 +326,20 @@ class _AppShellState extends State<AppShell> {
                         ),
                       )
                     : null,
-                // The viewport starts below the bar (focus, ensureVisible and taps
-                // stay correct); Clip.none keeps scrolled content painted under
-                // the translucent bar so the glass blurs it.
-                body: Builder(
-                  builder: (context) {
-                    final gutter = desktop ? AppSpacing.xl : AppSpacing.md;
-                    return Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1360),
-                        child: SingleChildScrollView(
-                          key: PageStorageKey('page-$path'),
-                          clipBehavior: Clip.none,
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: EdgeInsets.all(gutter),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: widget.child,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                // O conteúdo ocupa a largura toda; cada página aplica a sua
+                // moldura (PageFrame). A Início usa isso para estender a faixa
+                // colorida até as bordas da tela.
+                body: SingleChildScrollView(
+                  key: PageStorageKey('page-$path'),
+                  clipBehavior: Clip.none,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: path == '/home'
+                        ? widget.child
+                        : PageFrame(child: widget.child),
+                  ),
                 ),
               ),
             );
@@ -385,7 +378,11 @@ class _PortalNavigation extends StatelessWidget {
     required this.onLogout,
     required this.onSearch,
     required this.onNotifications,
+    required this.onProfile,
+    required this.profileSelected,
   });
+  final VoidCallback onProfile;
+  final bool profileSelected;
   final bool admin;
   final List<_NavItem> items;
   final int selectedIndex;
@@ -454,11 +451,10 @@ class _PortalNavigation extends StatelessWidget {
               ),
               _ApiStatusIndicator(api: api),
               _BellButton(unread: unread, onPressed: onNotifications),
-              _AccountMenu(
-                tooltip: 'Conta de $name',
+              _AvatarButton(
                 name: name,
-                admin: admin,
-                onLogout: onLogout,
+                selected: profileSelected,
+                onPressed: onProfile,
               ),
             ],
           ),
@@ -629,7 +625,11 @@ class _TopBar extends StatelessWidget {
     required this.onNotifications,
     required this.onMenu,
     required this.onLogout,
+    required this.name,
+    required this.onProfile,
   });
+  final String name;
+  final VoidCallback onProfile;
   final bool admin;
   final String title;
   final SystemApi api;
@@ -678,12 +678,7 @@ class _TopBar extends StatelessWidget {
           ),
           _ApiStatusIndicator(api: api),
           _BellButton(unread: unread, onPressed: onNotifications),
-          _AccountMenu(
-            tooltip: 'Conta',
-            name: null,
-            admin: admin,
-            onLogout: onLogout,
-          ),
+          _AvatarButton(name: name, onPressed: onProfile),
         ],
       ),
     ),
@@ -691,33 +686,32 @@ class _TopBar extends StatelessWidget {
 }
 
 /// Account button: initials avatar on desktop, generic icon on mobile.
-class _AccountMenu extends StatelessWidget {
-  const _AccountMenu({
-    required this.tooltip,
+/// Avatar do usuário: abre a página de perfil.
+class _AvatarButton extends StatelessWidget {
+  const _AvatarButton({
     required this.name,
-    required this.admin,
-    required this.onLogout,
+    required this.onPressed,
+    this.selected = false,
   });
-  final String tooltip;
-  final String? name;
-  final bool admin;
-  final VoidCallback onLogout;
+  final String name;
+  final bool selected;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: tooltip,
-    icon: name == null
-        ? const Icon(Icons.account_circle_outlined, color: AppTheme.onBrand)
-        : _Initials(name!),
-    onSelected: (value) {
-      if (value == 'logout') onLogout();
-      if (value == 'settings' && admin) context.go('/settings');
-    },
-    itemBuilder: (context) => [
-      if (admin)
-        const PopupMenuItem(value: 'settings', child: Text('Configurações')),
-      const PopupMenuItem(value: 'logout', child: Text('Sair')),
-    ],
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('portal-profile-button'),
+    tooltip: 'Meu perfil',
+    onPressed: onPressed,
+    icon: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? Colors.white : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: Padding(padding: const EdgeInsets.all(1), child: _Initials(name)),
+    ),
   );
 }
 

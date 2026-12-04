@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/glass_button.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../services/app_controller.dart';
+import '../../widgets/page_frame.dart';
 
 class PortalShortcut {
   const PortalShortcut(this.label, this.icon, this.path);
@@ -47,12 +48,13 @@ class PortalWelcome extends StatelessWidget {
       key: const Key('portal-welcome'),
       clipBehavior: Clip.none,
       children: [
-        // Fundo que sai dos limites da coluna central até as bordas da tela
-        // e sobe por baixo da barra, que tem a mesma cor.
+        // Fundo que sai da coluna central até as bordas da tela e sobe até
+        // encostar na barra, que tem a mesma cor (o shell entrega largura
+        // total na Início, então nada corta o fundo).
         Positioned(
           left: -size.width,
           right: -size.width,
-          top: -AppSpacing.xxl,
+          top: -PageFrame.gutterOf(context),
           bottom: -AppSpacing.xl,
           child: DecoratedBox(
             decoration: BoxDecoration(

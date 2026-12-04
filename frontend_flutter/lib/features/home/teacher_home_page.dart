@@ -8,6 +8,7 @@ import '../../models/system_models.dart';
 import '../../services/app_controller.dart';
 import '../../widgets/common_widgets.dart';
 import '../notices/notices_card.dart';
+import '../../widgets/page_frame.dart';
 import 'portal_welcome.dart';
 
 /// Personal self-service overview. Ownership remains enforced by the API.
@@ -43,7 +44,9 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
   void _refresh() => setState(() => data = _load());
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => PageFrame(child: _content(context));
+
+  Widget _content(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       FutureBuilder<({Availability availability, HistoryResultPage history})>(

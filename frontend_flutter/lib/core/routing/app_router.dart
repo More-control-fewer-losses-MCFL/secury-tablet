@@ -8,6 +8,7 @@ import '../../features/home/home_page.dart';
 import '../../features/home/teacher_home_page.dart';
 import '../../features/movements/checkout_page.dart';
 import '../../features/movements/returns_page.dart';
+import '../../features/profile/profile_page.dart';
 import '../../features/records/history_page.dart';
 import '../../features/schedule/schedule_page.dart';
 import '../../features/settings/settings_page.dart';
@@ -94,6 +95,10 @@ GoRouter createAppRouter(AppController controller) => GoRouter(
         GoRoute(
           path: '/totem',
           builder: (context, state) => TotemPage(controller: controller),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => ProfilePage(controller: controller),
         ),
         GoRoute(
           path: '/settings',
