@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/glass_backdrop.dart';
 import '../../core/widgets/glass_button.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../services/app_controller.dart';
@@ -16,9 +15,10 @@ class PortalShortcut {
 
 /// Presentation of the authenticated profile; permissions remain in the API.
 ///
-/// Compact highlight band: identity and glass shortcuts on the profile
-/// gradient with subtle glows, cabinet summary on dark glass. Page metrics
-/// stay the main focus below it.
+/// Faixa de destaque: continua a barra do topo na mesma cor (azul para o
+/// administrador, verde para o professor) e ocupa a largura toda da tela, com
+/// os cantos de baixo arredondados. Identidade e atalhos à esquerda, resumo do
+/// armário em vidro escuro à direita.
 class PortalWelcome extends StatelessWidget {
   const PortalWelcome({
     required this.controller,
@@ -39,15 +39,37 @@ class PortalWelcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final admin = controller.isAdmin;
     final textTheme = Theme.of(context).textTheme;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    return GlassBackdrop(
+    final size = MediaQuery.sizeOf(context);
+    final narrow = size.width < 600;
+    // Em telas altas a faixa chega perto de metade da altura (barra incluída).
+    final minHeight = narrow ? 0.0 : (size.height * .40 - 150).clamp(0.0, 300.0);
+    return Stack(
       key: const Key('portal-welcome'),
-      stops: AppTheme.backdropFor(admin),
-      glows: AppBackdrop.bandGlowsFor(admin),
-      borderRadius: AppRadius.panel,
-      child: Padding(
-        padding: EdgeInsets.all(narrow ? AppSpacing.lg : AppSpacing.xl),
-        child: LayoutBuilder(
+      clipBehavior: Clip.none,
+      children: [
+        // Fundo que sai dos limites da coluna central até as bordas da tela
+        // e sobe por baixo da barra, que tem a mesma cor.
+        Positioned(
+          left: -size.width,
+          right: -size.width,
+          top: -AppSpacing.xxl,
+          bottom: -AppSpacing.xl,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.accentFor(admin),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(32),
+              ),
+            ),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: narrow ? AppSpacing.md : AppSpacing.lg,
+            ),
+            child: LayoutBuilder(
           builder: (context, constraints) {
             // Narrow screens drop the overview card: its numbers are repeated
             // right below (metrics / balance), so the band stays short.
@@ -216,8 +238,10 @@ class PortalWelcome extends StatelessWidget {
               ],
             );
           },
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

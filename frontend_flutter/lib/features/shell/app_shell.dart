@@ -3,11 +3,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/glass_backdrop.dart';
-import '../../core/widgets/glass_surface.dart';
 import '../../services/app_controller.dart';
 import '../../services/system_api.dart';
 import 'brand_mark.dart';
+import 'notifications_drawer.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({required this.controller, required this.child, super.key});
@@ -21,6 +20,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final searchController = TextEditingController();
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  int unread = 0;
 
   static const _adminItems = [
     _NavItem(
@@ -134,10 +134,27 @@ class _AppShellState extends State<AppShell> {
   static const _mobilePaths = ['/home', '/movements', '/returns', '/history'];
 
   @override
+  void initState() {
+    super.initState();
+    if (!widget.controller.isAdmin) _loadUnread();
+  }
+
+  @override
   void dispose() {
     searchController.dispose();
     super.dispose();
   }
+
+  Future<void> _loadUnread() async {
+    try {
+      final result = await widget.controller.api.notices(unreadOnly: true);
+      if (mounted) setState(() => unread = result.unread);
+    } catch (_) {
+      // O sino é um complemento: sem resposta, fica sem contador.
+    }
+  }
+
+  void _openNotifications() => scaffoldKey.currentState?.openEndDrawer();
 
   void _signOut() {
     final login = widget.controller.isAdmin
@@ -184,13 +201,10 @@ class _AppShellState extends State<AppShell> {
             );
             // The bar grows with the text scale so titles never clip.
             final barHeight = desktop
-                ? 72.0
+                ? 56.0 + 24 * textScale
                 : (AppSpacing.lg + 40 * textScale).clamp(64.0, 180.0);
-            // Soft tinted canvas behind everything, so the translucent bar
-            // always has color to blur, even before content scrolls under it.
-            return GlassBackdrop(
-              stops: AppBackdrop.pageStopsFor(admin),
-              glows: AppBackdrop.pageGlowsFor(admin),
+            return ColoredBox(
+              color: AppTheme.background,
               child: Scaffold(
                 key: scaffoldKey,
                 backgroundColor: Colors.transparent,
@@ -203,8 +217,10 @@ class _AppShellState extends State<AppShell> {
                           selectedIndex: selectedIndex,
                           api: widget.controller.api,
                           name: widget.controller.displayName,
+                          unread: unread,
                           onSelect: select,
                           onLogout: _signOut,
+                          onNotifications: _openNotifications,
                           onSearch: () => showDialog<void>(
                             context: context,
                             builder: (dialogContext) => AlertDialog(
@@ -242,9 +258,21 @@ class _AppShellState extends State<AppShell> {
                           admin: admin,
                           title: items[selectedIndex].title,
                           api: widget.controller.api,
+                          unread: unread,
+                          onNotifications: _openNotifications,
                           onMenu: () => scaffoldKey.currentState?.openDrawer(),
                           onLogout: _signOut,
                         ),
+                ),
+                endDrawerEnableOpenDragGesture: false,
+                onEndDrawerChanged: (open) {
+                  if (!open && !admin) _loadUnread();
+                },
+                endDrawer: NotificationsDrawer(
+                  controller: widget.controller,
+                  onUnreadChanged: (value) {
+                    if (mounted) setState(() => unread = value);
+                  },
                 ),
                 drawer: desktop
                     ? null
@@ -329,30 +357,19 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// Light glass bar shared by desktop and mobile headers: blur, white tint,
-/// translucent bottom edge and a soft shadow over the content below.
-class _GlassBar extends StatelessWidget {
-  const _GlassBar({required this.child});
+/// Faixa de cor sólida do topo, igual no desktop e no celular: azul para o
+/// administrador, verde para o professor. Na Início a faixa continua pelo
+/// cabeçalho da página, na mesma cor.
+class _BandBar extends StatelessWidget {
+  const _BandBar({required this.admin, required this.child});
+  final bool admin;
   final Widget child;
 
-  static const _edge = Color(0x1A0F223D);
-  static const _shadow = [
-    BoxShadow(color: Color(0x0F0F223D), blurRadius: 20, offset: Offset(0, 6)),
-  ];
-
   @override
-  Widget build(BuildContext context) => GlassSurface(
-    key: const ValueKey('shell-glass-bar'),
-    borderRadius: BorderRadius.zero,
-    borderColor: Colors.transparent,
-    highlight: false,
-    shadows: _shadow,
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _edge)),
-      ),
-      child: SafeArea(bottom: false, child: child),
-    ),
+  Widget build(BuildContext context) => Material(
+    key: const ValueKey('shell-band-bar'),
+    color: AppTheme.accentFor(admin),
+    child: SafeArea(bottom: false, child: child),
   );
 }
 
@@ -363,21 +380,29 @@ class _PortalNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.api,
     required this.name,
+    required this.unread,
     required this.onSelect,
     required this.onLogout,
     required this.onSearch,
+    required this.onNotifications,
   });
   final bool admin;
   final List<_NavItem> items;
   final int selectedIndex;
   final SystemApi api;
   final String name;
+  final int unread;
   final ValueChanged<int> onSelect;
   final VoidCallback onLogout;
   final VoidCallback onSearch;
+  final VoidCallback onNotifications;
+
+  static const itemWidth = 108.0;
+  static const maxSlots = 8;
 
   @override
-  Widget build(BuildContext context) => _GlassBar(
+  Widget build(BuildContext context) => _BandBar(
+    admin: admin,
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1440),
@@ -385,26 +410,37 @@ class _PortalNavigation extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Row(
             children: [
-              const BrandMark(compact: true, tagline: false),
+              const BrandMark(inverted: true, compact: true, tagline: false),
               const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // Narrow desktops keep the icon only on the active item.
-                    final showIcons = constraints.maxWidth >= 900;
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (var index = 0; index < items.length; index++)
-                            _NavButton(
-                              item: items[index],
-                              selected: index == selectedIndex,
-                              showIcon: showIcons,
-                              onTap: () => onSelect(index),
-                            ),
-                        ],
-                      ),
+                    // Cabem até 8 espaços; o que passar disso vai para
+                    // "Mais opções", sem nunca cortar um item.
+                    final slots = (constraints.maxWidth / itemWidth)
+                        .floor()
+                        .clamp(2, maxSlots);
+                    final overflow = items.length > slots;
+                    final visible = overflow ? slots - 1 : items.length;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var index = 0; index < visible; index++)
+                          _NavButton(
+                            item: items[index],
+                            selected: index == selectedIndex,
+                            admin: admin,
+                            onTap: () => onSelect(index),
+                          ),
+                        if (overflow)
+                          _MoreButton(
+                            items: items,
+                            firstHidden: visible,
+                            selectedIndex: selectedIndex,
+                            admin: admin,
+                            onSelect: onSelect,
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -413,17 +449,11 @@ class _PortalNavigation extends StatelessWidget {
               IconButton(
                 onPressed: onSearch,
                 tooltip: 'Pesquisar histórico',
-                color: AppTheme.mutedStrong,
+                color: AppTheme.onBrand,
                 icon: const Icon(Icons.search_outlined),
               ),
               _ApiStatusIndicator(api: api),
-              if (admin)
-                IconButton(
-                  onPressed: () => context.go('/alerts'),
-                  tooltip: 'Central de alertas',
-                  color: AppTheme.mutedStrong,
-                  icon: const Icon(Icons.notifications_outlined),
-                ),
+              _BellButton(unread: unread, onPressed: onNotifications),
               _AccountMenu(
                 tooltip: 'Conta de $name',
                 name: name,
@@ -438,91 +468,156 @@ class _PortalNavigation extends StatelessWidget {
   );
 }
 
+/// Ícone sobre o rótulo; o item ativo vira uma pílula branca.
+class _NavFace extends StatelessWidget {
+  const _NavFace({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.admin,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool admin;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppTheme.accentFor(admin) : AppTheme.onBrand;
+    return AnimatedContainer(
+      duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
+          ? Duration.zero
+          : AppMotion.medium,
+      curve: AppMotion.curve,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      decoration: BoxDecoration(
+        color: selected ? Colors.white : Colors.transparent,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 22, color: color),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
     required this.selected,
-    required this.showIcon,
+    required this.admin,
     required this.onTap,
   });
   final _NavItem item;
   final bool selected;
-  final bool showIcon;
+  final bool admin;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.primary : AppTheme.text;
-    const pill = BorderRadius.all(Radius.circular(999));
-    return Padding(
+  Widget build(BuildContext context) => SizedBox(
+    width: _PortalNavigation.itemWidth,
+    child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Semantics(
         selected: selected,
-        // Active item: a glass pill (bright white fill, light edge, soft
-        // shadow) floating on the bar.
-        child: AnimatedContainer(
-          duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
-              ? Duration.zero
-              : AppMotion.medium,
-          curve: AppMotion.curve,
-          decoration: BoxDecoration(
-            color: selected
-                ? Colors.white.withValues(alpha: AppGlass.pillOpacity)
-                : Colors.transparent,
-            borderRadius: pill,
-            border: Border.all(
-              color: selected
-                  ? scheme.primary.withValues(alpha: .22)
-                  : Colors.transparent,
-            ),
-            boxShadow: selected ? AppShadows.soft : const [],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: ValueKey('portal-nav-${item.path}'),
-              onTap: onTap,
-              borderRadius: pill,
-              hoverColor: Colors.white.withValues(alpha: .55),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (selected || showIcon) ...[
-                        Icon(
-                          selected ? item.selectedIcon : item.icon,
-                          size: 18,
-                          color: selected
-                              ? scheme.primary
-                              : AppTheme.mutedStrong,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                      ],
-                      Text(
-                        item.title,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: foreground,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+        child: InkWell(
+          key: ValueKey('portal-nav-${item.path}'),
+          onTap: onTap,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          hoverColor: Colors.white.withValues(alpha: .12),
+          child: _NavFace(
+            icon: selected ? item.selectedIcon : item.icon,
+            label: item.title,
+            selected: selected,
+            admin: admin,
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// Reúne os itens que não cabem na barra.
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({
+    required this.items,
+    required this.firstHidden,
+    required this.selectedIndex,
+    required this.admin,
+    required this.onSelect,
+  });
+  final List<_NavItem> items;
+  final int firstHidden;
+  final int selectedIndex;
+  final bool admin;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: _PortalNavigation.itemWidth,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: PopupMenuButton<int>(
+        key: const ValueKey('portal-nav-more'),
+        tooltip: 'Mais opções',
+        position: PopupMenuPosition.under,
+        onSelected: onSelect,
+        itemBuilder: (context) => [
+          for (var index = firstHidden; index < items.length; index++)
+            PopupMenuItem<int>(
+              value: index,
+              child: Row(
+                children: [
+                  Icon(items[index].icon, size: 20, color: AppTheme.muted),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(items[index].title),
+                ],
+              ),
+            ),
+        ],
+        child: _NavFace(
+          icon: Icons.more_horiz,
+          label: 'Mais opções',
+          selected: selectedIndex >= firstHidden,
+          admin: admin,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Sino das notificações, com o número de avisos novos.
+class _BellButton extends StatelessWidget {
+  const _BellButton({required this.unread, required this.onPressed});
+  final int unread;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: unread > 0 ? 'Notificações ($unread novas)' : 'Notificações',
+    onPressed: onPressed,
+    color: AppTheme.onBrand,
+    icon: Badge(
+      isLabelVisible: unread > 0,
+      label: Text('$unread'),
+      child: const Icon(Icons.notifications_outlined),
+    ),
+  );
 }
 
 class _TopBar extends StatelessWidget {
@@ -530,24 +625,29 @@ class _TopBar extends StatelessWidget {
     required this.admin,
     required this.title,
     required this.api,
+    required this.unread,
+    required this.onNotifications,
     required this.onMenu,
     required this.onLogout,
   });
   final bool admin;
   final String title;
   final SystemApi api;
+  final int unread;
+  final VoidCallback onNotifications;
   final VoidCallback onMenu;
   final VoidCallback onLogout;
 
   @override
-  Widget build(BuildContext context) => _GlassBar(
+  Widget build(BuildContext context) => _BandBar(
+    admin: admin,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       child: Row(
         children: [
           IconButton(
             onPressed: onMenu,
-            color: AppTheme.text,
+            color: AppTheme.onBrand,
             icon: const Icon(Icons.menu_outlined),
             tooltip: 'Abrir menu',
           ),
@@ -561,26 +661,23 @@ class _TopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppTheme.onBrand,
+                  ),
                 ),
                 Text(
                   admin ? 'Área administrativa' : 'Área do professor',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppTheme.mutedStrong),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTheme.onBrandMuted,
+                  ),
                 ),
               ],
             ),
           ),
           _ApiStatusIndicator(api: api),
-          if (admin)
-            IconButton(
-              tooltip: 'Central de alertas',
-              color: AppTheme.mutedStrong,
-              onPressed: () => context.go('/alerts'),
-              icon: const Icon(Icons.notifications_outlined),
-            ),
+          _BellButton(unread: unread, onPressed: onNotifications),
           _AccountMenu(
             tooltip: 'Conta',
             name: null,
@@ -610,7 +707,7 @@ class _AccountMenu extends StatelessWidget {
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: tooltip,
     icon: name == null
-        ? const Icon(Icons.account_circle_outlined, color: AppTheme.mutedStrong)
+        ? const Icon(Icons.account_circle_outlined, color: AppTheme.onBrand)
         : _Initials(name!),
     onSelected: (value) {
       if (value == 'logout') onLogout();
@@ -644,7 +741,7 @@ class _Initials extends StatelessWidget {
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: 16,
-        backgroundColor: scheme.primaryContainer,
+        backgroundColor: Colors.white,
         child: Text(
           words.isEmpty ? '?' : words,
           style: Theme.of(context).textTheme.labelMedium
@@ -683,11 +780,12 @@ class _ApiStatusIndicatorState extends State<_ApiStatusIndicator> {
   Widget build(BuildContext context) => FutureBuilder<bool>(
     future: connected,
     builder: (context, snapshot) {
+      // Cores claras: o indicador fica sobre a faixa azul/verde.
       final color = !snapshot.hasData
-          ? AppTheme.warning
+          ? const Color(0xFFFFE0A3)
           : snapshot.data!
-          ? AppTheme.success
-          : AppTheme.danger;
+          ? AppTheme.onBrand
+          : const Color(0xFFFFB4AB);
       final label = !snapshot.hasData
           ? 'Verificando conexão'
           : snapshot.data!

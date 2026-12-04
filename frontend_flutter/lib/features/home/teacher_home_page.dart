@@ -89,7 +89,8 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xl),
+              // A faixa colorida desce AppSpacing.xl abaixo do conteúdo dela.
+              const SizedBox(height: AppSpacing.xl + AppSpacing.lg),
               NoticesCard(api: widget.controller.api),
               _AvailabilityFocus(availability: result.availability),
               const SizedBox(height: AppSpacing.lg),

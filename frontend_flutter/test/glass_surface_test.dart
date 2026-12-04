@@ -234,12 +234,14 @@ void main() {
           admin: admin,
           teacher: !admin,
         );
-        expect(find.byKey(const ValueKey('shell-glass-bar')), findsOneWidget);
+        expect(find.byKey(const ValueKey('shell-band-bar')), findsOneWidget);
         expect(
           find.byKey(const ValueKey('portal-overview-glass')),
           findsOneWidget,
         );
-        expect(find.byType(BackdropFilter), findsNWidgets(2));
+        // A barra e a faixa agora são cores lisas: só o resumo do armário
+        // usa vidro.
+        expect(find.byType(BackdropFilter), findsOneWidget);
         await unmount!();
       });
     }
