@@ -136,7 +136,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.xl + AppSpacing.lg),
           const SectionTitle('Visão geral do patrimônio'),
           const SizedBox(height: AppSpacing.sm),
           LayoutBuilder(
