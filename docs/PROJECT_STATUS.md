@@ -1,9 +1,52 @@
 # Estado da engenharia — Secury Tablet
 
+## Estado atual — 2026-12-09
+
+Tudo abaixo está na `main` e em produção no Railway (api, web e MySQL), com a CI
+verde. O restante deste arquivo é o histórico das entregas, do mais novo para o
+mais antigo.
+
+- **Produção:** deploy da `main` (commit 478d24f em 2026-12-04), migrações até a
+  `0009`, `/api/health` com banco ok. Hardware **simulado** (`HARDWARE_SIMULATED=true`).
+- **Interface Flutter:** barra superior sólida (azul administrador, verde
+  professor), "Mais opções", faixa da Início em largura total, sino com painel
+  lateral (professor: avisos; administrador: alertas) e página de Perfil
+  (clique no avatar).
+- **Já integrado:** cadastro de professores com CSV e troca de crachá, planilha
+  dos tablets e da agenda, agendamento, manutenção e avisos, e-mail de aviso,
+  importação das leituras RFID do carrinho.
+- **Firmware do ESP32:** `hardware/carrinho-rfid/` (RC522 + servo + envio ao Apps
+  Script). Estava só na branch do PR #20; passou para a `main` em 2026-12-09.
+- **Segurança:** o log não registra mais a URL das requisições HTTP (a URL do
+  Apps Script é a única proteção da escrita na planilha). `config.local.h` do
+  firmware é ignorado pelo Git.
+
+### Limitações conhecidas
+
+- O leitor RC522 lê uma etiqueta por vez: não há inventário do armário em tempo
+  real. A retirada só é confirmada por evento de inventário, ou pela confirmação
+  manual de demonstração (`MANUAL_CONFIRMATION_ENABLED`, só com hardware simulado).
+- Hoje o pedido do professor destrava o armário (simulado) na hora, sem esperar o
+  crachá no leitor do armário.
+- O servo não tem sensor de porta: "destravado" significaria apenas "comando
+  executado", nunca confirmação física.
+- Planilha compartilhada por link expõe nomes, matrículas e logins; o Apps Script
+  tem duas versões no repositório (`docs/apps-script/Codigo.gs` e
+  `hardware/carrinho-rfid/apps-script/Code.gs`) a unificar.
+- Flutter só é validado pela CI (sem SDK no ambiente de desenvolvimento).
+
+### Próximos itens (Fase 2 — conexão do leitor RFID)
+
+1. Pedido aguarda o crachá no armário; o ESP32 envia o crachá à API e recebe a
+   decisão de destravar (professor certo, pedido válido, dentro do prazo).
+2. Fila de espera por turno, com agendamentos futuros.
+3. Um RFID por tablet e leitura contínua; divergência de quantidade notifica
+   administrador e professores envolvidos.
+
 ## Cadastro de professores — prévia local
 
-Branch `feat/melhorias-cadastro-professores`, baseada em `ed4fb3a`. Prévia
-avaliada na cópia `secury-tablet-professores` e pronta para revisão na `main`.
+Branch `feat/melhorias-cadastro-professores`, baseada em `ed4fb3a`. Entregue
+na `main` (PR #27) e em produção.
 
 - Diretório administrativo no Flutter com busca e filtros, ficha com acesso por
   senha, crachá mascarado e número de tablets a devolver.

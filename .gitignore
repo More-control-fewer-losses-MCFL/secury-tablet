@@ -12,3 +12,6 @@ secrets/
 **/credentials.json
 **/token.json
 **/google_sheets*token*.json
+
+# Configuração local do firmware (Wi-Fi e URL do Apps Script)
+hardware/**/config.local.h
