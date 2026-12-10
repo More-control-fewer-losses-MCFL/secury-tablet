@@ -681,3 +681,21 @@ ainda é a versão antiga (ver `docs/planilha-tablets.md`).
 Três próximos itens: criar `EMAIL_TOKEN`, publicar a nova versão do Apps Script e conferir
 as abas no site real (com autorização do usuário); integrar o PR #27 e reapontar a cadeia; decidir se o admin poderá
 reservar em nome do professor.
+
+## Y. Trava solenoide na bancada — 2026-12-10
+
+Branch `feat/trava-solenoide-etapa1` (firmware e documentação; sem backend).
+`carrinho_rfid.ino` agora comanda uma trava solenoide de 12 V (TIP122, GPIO13) após
+resposta `autorizado:<UID>` do Apps Script (`acao=acesso`, aba Professores com
+`active`); qualquer outro resultado mantém a trava fechada. Servo e `teste_servo`
+removidos. `config_local.h` também ignorado pelo Git.
+
+Validação: lógica do Apps Script testada com dados simulados (Node); o responsável
+testou o firmware na bancada. Firmware não compilado em CI e sem teste físico
+independente. Backend continua `HARDWARE_SIMULATED=true`; o pedido ainda destrava
+na hora (Fase 2 muda isso). Nada foi implantado: a nova versão do Apps Script é
+publicada pelo usuário.
+
+Três próximos itens: publicar a nova implantação do Apps Script; Fase 2A (pedido
+aguarda o crachá; endpoint do ESP32 com `X-Hardware-Key`); unificar os dois Apps
+Scripts do repositório.

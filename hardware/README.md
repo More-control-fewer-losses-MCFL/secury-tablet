@@ -1,17 +1,16 @@
 # Hardware
 
-Código que roda fora do servidor. O guia de montagem do circuito de bancada
-(ESP32 + RC522 + servo) está no documento "Secury Tablet — Montagem do circuito
-de bancada", com o esquema de ligação e o passo a passo dos testes.
+Código que roda fora do servidor: leitor RFID RC522 e trava solenoide comandados
+por um ESP32. O firmware consulta a planilha (Apps Script) e só destrava se o UID
+estiver autorizado.
 
 | Pasta | Conteúdo |
 |---|---|
-| `carrinho-rfid/esp32/teste_rc522/` | Teste 1: confere a ligação do RC522 e mostra o UID de cada etiqueta. |
-| `carrinho-rfid/esp32/teste_servo/` | Teste 2: move o servo por comandos no Monitor Serial e ajuda a calibrar os pulsos. |
-| `carrinho-rfid/esp32/carrinho_rfid/` | Teste 3: firmware completo (RC522 + servo + envio ao Apps Script). |
-| `carrinho-rfid/apps-script/Code.gs` | Script da planilha que recebe as leituras. |
+| `carrinho-rfid/esp32/teste_rc522/` | Teste do leitor: confere a ligação do RC522 e mostra o UID de cada etiqueta. |
+| `carrinho-rfid/esp32/carrinho_rfid/` | Firmware oficial: RC522 + trava solenoide + consulta ao Apps Script. |
+| `carrinho-rfid/apps-script/Code.gs` | Script da planilha: registra as leituras e responde se o UID é autorizado. |
 
-## Ligação (mapa único para os três sketches)
+## Ligação
 
 | Peça | Pino | ESP32 |
 |---|---|---|
@@ -22,28 +21,53 @@ de bancada", com o esquema de ligação e o passo a passo dos testes.
 | RC522 | RST | GPIO27 |
 | RC522 | 3.3V | 3V3 (nunca 5 V) |
 | RC522 | GND | GND |
-| Servo | sinal | GPIO13 |
-| Servo | +5 V | VIN (5 V) |
-| Servo | GND | GND |
+| Driver da trava | base do TIP122, por resistor de 1 kΩ | GPIO13 |
 
-O pino IRQ do RC522 não é ligado. Recomenda-se um capacitor de 470 µF entre +5 V
-e GND, junto ao servo.
+O pino IRQ do RC522 não é ligado.
+
+### Trava solenoide (12 V, 1,2 A)
+
+Driver low-side com TIP122 (NPN), como no esquema do projeto:
+
+- GPIO13 → resistor de 1 kΩ → base do TIP122. Recomendado: resistor de 10 kΩ da base
+  ao GND, para a trava não disparar no boot.
+- TIP122: emissor no GND comum; coletor no terminal − da trava.
+- Trava: terminal + no +12 V da fonte.
+- Diodo 1N4007 ou UF4007 em paralelo com a trava: faixa (catodo) no +12 V, outro
+  lado no coletor.
+- GND da fonte de 12 V ligado ao GND do ESP32. O ESP32 nunca recebe os 12 V.
+
+O TIP122 esquenta com 1,2 A, por isso o firmware limita a trava energizada a 5 s
+(`TEMPO_TRAVA_ABERTA_MS`, máximo aceito de 10 s).
+
+## Fluxo do firmware
+
+1. O ESP32 lê o UID da etiqueta.
+2. Chama o Apps Script com `acao=acesso`.
+3. O Apps Script confere a aba **Professores** (`badge_uid` e `active` verdadeiro),
+   registra AUTORIZADO ou NEGADO na aba Logs e responde `autorizado:<UID>` ou
+   `negado:<UID>`.
+4. Só com `autorizado:<UID>` o ESP32 energiza a trava por 5 s. Negado, erro, sem
+   Wi-Fi ou sem hora sincronizada mantêm a trava fechada.
+
+Sem `acao`, o Apps Script apenas registra a leitura (comportamento antigo).
+Depois de alterar o `Code.gs`, publique **uma nova versão da implantação**.
 
 ## Configuração local
 
-O firmware lê `config.local.h` (mesma pasta do `.ino`) se ele existir; copie
-`config.example.h` e preencha Wi-Fi (rede de 2,4 GHz), URL do Apps Script e os
-pulsos do servo. O `config.local.h` está no `.gitignore`: nunca o envie ao Git.
-Sem esse arquivo, o firmware usa os valores de exemplo escritos no próprio
-`.ino`, que podem ser editados na bancada (não os envie ao Git).
+O firmware lê `config_local.h` (ou `config.local.h`), na mesma pasta do `.ino`, se
+existir; copie `config.example.h` e preencha Wi-Fi (rede de 2,4 GHz) e URL do Apps
+Script. Os dois nomes estão no `.gitignore`: nunca envie esse arquivo ao Git. Sem
+ele, valem os valores de exemplo escritos no `.ino`.
 
-A hora vem da internet (NTP), então não há mais horário manual.
-
-Requer o pacote `esp32` (Espressif) 3.0.0 ou mais novo e a biblioteca `MFRC522`
-(GithubCommunity).
+A hora vem da internet (NTP). Requer o pacote `esp32` (Espressif) 3.0.0 ou mais novo
+e a biblioteca `MFRC522` (GithubCommunity).
 
 ## Estado
 
-Experimental, de bancada. O servo só se move por teste (`a` abre, `f` fecha, pela
-serial); o backend continua com `HARDWARE_SIMULATED=true`. Veja
+Experimental, de bancada; testado pelo responsável pelo projeto em 2026-12-10 com a
+trava de bancada. O Monitor Serial aceita `t` para destravar sem consultar a
+planilha (`PERMITIR_TESTE_SERIAL`; desligue ao sair da bancada). O backend continua
+com `HARDWARE_SIMULATED=true` e ainda não comanda a trava. Não há sensor de porta:
+"destravado" significa apenas que o comando foi enviado. Veja
 [docs/hardware-sala.md](../docs/hardware-sala.md).

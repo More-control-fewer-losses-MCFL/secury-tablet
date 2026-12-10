@@ -1,5 +1,15 @@
 # Estado da engenharia — Secury Tablet
 
+## Atualização — 2026-12-10
+
+- **Trava solenoide (bancada):** o firmware do ESP32 passou a destravar uma trava
+  de 12 V (TIP122 no GPIO13) quando o Apps Script responde que o UID está em
+  Professores com `active`. O servo foi retirado do repositório. Testado na bancada
+  pelo responsável; não compilado em CI. O backend ainda **não** comanda a trava
+  (continua simulado) e a regra "só o professor que pediu" depende da Fase 2.
+- Sem sensor de porta; UID RFID é clonável; a planilha é só a lista de autorizados
+  da bancada.
+
 ## Estado atual — 2026-12-09
 
 Tudo abaixo está na `main` e em produção no Railway (api, web e MySQL), com a CI
@@ -15,11 +25,11 @@ mais antigo.
 - **Já integrado:** cadastro de professores com CSV e troca de crachá, planilha
   dos tablets e da agenda, agendamento, manutenção e avisos, e-mail de aviso,
   importação das leituras RFID do carrinho.
-- **Firmware do ESP32:** `hardware/carrinho-rfid/` (RC522 + servo + envio ao Apps
-  Script). Estava só na branch do PR #20; passou para a `main` em 2026-12-09.
+- **Firmware do ESP32:** `hardware/carrinho-rfid/` (RC522 + trava solenoide + consulta
+  ao Apps Script). Estava só na branch do PR #20; passou para a `main` em 2026-12-09.
 - **Segurança:** o log não registra mais a URL das requisições HTTP (a URL do
-  Apps Script é a única proteção da escrita na planilha). `config.local.h` do
-  firmware é ignorado pelo Git.
+  Apps Script é a única proteção da escrita na planilha). `config_local.h` e
+  `config.local.h` do firmware são ignorados pelo Git.
 
 ### Limitações conhecidas
 
@@ -28,7 +38,7 @@ mais antigo.
   manual de demonstração (`MANUAL_CONFIRMATION_ENABLED`, só com hardware simulado).
 - Hoje o pedido do professor destrava o armário (simulado) na hora, sem esperar o
   crachá no leitor do armário.
-- O servo não tem sensor de porta: "destravado" significaria apenas "comando
+- A trava solenoide não tem sensor de porta: "destravado" significaria apenas "comando
   executado", nunca confirmação física.
 - Planilha compartilhada por link expõe nomes, matrículas e logins; o Apps Script
   tem duas versões no repositório (`docs/apps-script/Codigo.gs` e
