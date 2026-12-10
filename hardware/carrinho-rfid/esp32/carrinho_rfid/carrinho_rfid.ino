@@ -6,7 +6,17 @@
 #include <HTTPClient.h>
 #include <sys/time.h>
 
+// Configuracao: o ideal e criar o arquivo config.local.h (veja config.example.h),
+// que fica fora do Git. Na bancada, e possivel editar os valores abaixo.
+#if __has_include("config.local.h")
 #include "config.local.h"
+#else
+constexpr char WIFI_NOME[] = "SUA_REDE_2_4_GHZ";
+constexpr char WIFI_SENHA[] = "SUA_SENHA";
+constexpr char URL_APPS_SCRIPT[] = "https://script.google.com/macros/s/ID_DA_IMPLANTACAO/exec";
+constexpr uint16_t SERVO_ABERTO_US = 1700;   // Calibre com o teste_servo, helice solta.
+constexpr uint16_t SERVO_FECHADO_US = 1300;  // Calibre com o teste_servo, helice solta.
+#endif
 
 constexpr uint8_t PINO_SCK = 18;
 constexpr uint8_t PINO_MISO = 19;
@@ -27,6 +37,17 @@ static_assert(SERVO_ABERTO_US != SERVO_FECHADO_US, "Calibre duas posicoes difere
 MFRC522 leitor(PINO_CS, PINO_RST);
 bool relogioAjustado = false;
 bool servoConectado = false;
+
+// Hora da internet (NTP). O HTTPS precisa do relogio certo para validar o certificado.
+bool sincronizarRelogio() {
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+
+  const unsigned long inicio = millis();
+  while (time(nullptr) < 1700000000 && millis() - inicio < 15000) {
+    delay(250);
+  }
+  return time(nullptr) >= 1700000000;
+}
 
 void processarComandoServo() {
   const int comando = Serial.read();
@@ -59,7 +80,10 @@ void enviarUID(const String& uid) {
   }
 
   if (!relogioAjustado) {
-    Serial.println("[Hora] Ajuste do relogio pendente. Envio cancelado.");
+    relogioAjustado = sincronizarRelogio();
+  }
+  if (!relogioAjustado) {
+    Serial.println("[Hora] Relogio sem sincronizar. Envio cancelado.");
     return;
   }
 
@@ -133,15 +157,14 @@ void setup() {
     Serial.println("[Wi-Fi] Falha na conexao inicial.");
   }
 
-  // Horário manual para o diagnóstico de bancada.
-  struct timeval agora = {};
-  agora.tv_sec = HORA_TESTE;
-  relogioAjustado = settimeofday(&agora, nullptr) == 0;
+  if (WiFi.status() == WL_CONNECTED) {
+    relogioAjustado = sincronizarRelogio();
+  }
 
   if (relogioAjustado) {
-    Serial.println("[Hora] Relogio ajustado manualmente.");
+    Serial.println("[Hora] Relogio sincronizado pela internet.");
   } else {
-    Serial.println("[Hora] Falha ao ajustar o relogio.");
+    Serial.println("[Hora] Relogio sem sincronizar. Sera tentado de novo no primeiro envio.");
   }
 
   Serial.println("[RFID] Aproxime uma tag.");
@@ -167,7 +190,9 @@ void loop() {
 
   uid.toUpperCase();
   leitor.PICC_HaltA();
+  leitor.PCD_StopCrypto1();
 
-  Serial.println("[RFID] Tag detectada.");
+  Serial.print("[RFID] Tag detectada. UID: ");
+  Serial.println(uid);
   enviarUID(uid);
 }
