@@ -15,3 +15,4 @@ secrets/
 
 # Configuração local do firmware (Wi-Fi e URL do Apps Script)
 hardware/**/config.local.h
+hardware/**/config_local.h

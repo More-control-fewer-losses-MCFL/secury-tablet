@@ -184,7 +184,7 @@ scripts/            início local, seed de demonstração e backup
 tests/              unit/ e integration/
 docs/               escopo, arquitetura, banco, API, testes e guias
 docs/apps-script/   script da planilha Google (Codigo.gs)
-hardware/           firmware do ESP32 (RC522 + servo) e script do carrinho RFID
+hardware/           firmware do ESP32 (RC522 + trava solenoide) e script do carrinho RFID
 ```
 
 ## Documentação

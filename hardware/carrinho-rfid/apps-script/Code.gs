@@ -92,6 +92,11 @@ function doGet(e) {
       parametros.terminal || CONFIG.TERMINAL_PADRAO
     ).trim();
 
+    // acao=acesso: alem de registrar, diz ao ESP32 se o UID pode destravar.
+    const consultaAcesso = String(parametros.acao || "")
+      .trim()
+      .toLowerCase() === "acesso";
+
     if (!/^[0-9A-F]{1,32}$/.test(uid)) {
       return responder("erro:UID invalido");
     }
@@ -108,17 +113,27 @@ function doGet(e) {
 
     bloqueio.waitLock(10000);
 
+    let resposta = "ok:" + uid + ":Registrado";
+
     try {
       const aba = planilha.getSheetByName(CONFIG.ABA_LOGS)
         || planilha.getSheetByName(CONFIG.ABA_LEGADA);
       if (!aba) {
         return responder("erro:Planilha nao configurada");
       }
+
+      let status = "RECEBIDO";
+      if (consultaAcesso) {
+        const autorizado = badgeAutorizado(planilha, uid);
+        status = autorizado ? "AUTORIZADO" : "NEGADO";
+        resposta = (autorizado ? "autorizado:" : "negado:") + uid;
+      }
+
       aba.appendRow([
         agora,
         uid,
         terminal,
-        "RECEBIDO"
+        status
       ]);
 
       SpreadsheetApp.flush();
@@ -126,13 +141,28 @@ function doGet(e) {
       bloqueio.releaseLock();
     }
 
-    return responder("ok:" + uid + ":Registrado");
+    return responder(resposta);
 
   } catch (erro) {
     Logger.log("Erro: " + erro.message);
 
     return responder("erro:Falha no registro");
   }
+}
+
+// Um UID so autoriza se estiver na aba Professores com active verdadeiro.
+function badgeAutorizado(planilha, uid) {
+  const aba = planilha.getSheetByName("Professores");
+  if (!aba || aba.getLastRow() < 2) {
+    return false;
+  }
+  const linhas = aba.getRange(2, 1, aba.getLastRow() - 1, 4).getDisplayValues();
+  return linhas.some(function (linha) {
+    const badge = String(linha[2]).replace(/\s+/g, "").toUpperCase();
+    const ativo = ["true", "1", "sim", "s", "yes", "verdadeiro"]
+      .indexOf(String(linha[3]).trim().toLowerCase()) !== -1;
+    return badge === uid && ativo;
+  });
 }
 
 // Retorna a resposta ao ESP32

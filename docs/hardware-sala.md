@@ -3,6 +3,13 @@
 Estado: planejada; nenhum equipamento real conectado ou homologado neste ciclo.
 O software executa com HARDWARE_SIMULATED=true. O Docker mantém esse valor fixo.
 
+## Bancada atual (2026-12-10)
+
+ESP32 + RC522 + trava solenoide de 12 V / 1,2 A, acionada por TIP122 no GPIO13 (ligação
+em `hardware/README.md`). O firmware consulta o Apps Script e destrava por 5 s só se
+o UID estiver autorizado na planilha. É um teste de bancada: o backend segue simulado,
+não há sensor de porta e o UID é clonável.
+
 ## Informações a levantar em sala
 
 Registrar modelo do leitor de crachá, protocolo do leitor de inventário individual,
